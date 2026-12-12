@@ -1,0 +1,176 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "PHome Aula",
+        "description": "Børn fundet i Aula: {boern}. Alt kan rettes bagefter. Skyggetilstand er slået til fra start: PHome Aula læser og viser alt, men sender ingen beskeder og skriver intet i kalendere, før du slår den fra.",
+        "data": {
+          "boern": "Børn",
+          "funktioner": "Funktioner",
+          "notify": "Telefoner",
+          "kalender": "Kalender",
+          "ai_task": "AI",
+          "resume_tid": "Dagens resumé fra kl.",
+          "ignorer": "Spring afsendere over",
+          "afhentere": "Må hente",
+          "personer": "Personer, der henter",
+          "skygge": "Skyggetilstand"
+        },
+        "data_description": {
+          "boern": "De børn, der skal følges.",
+          "funktioner": "Vælg, hvad PHome Aula skal gøre. Det, der ikke er valgt, er slået fra. Funktioner mærket AI kræver en AI nedenfor.",
+          "notify": "Telefoner, der får beskeder (mobilappens notify-tjenester).",
+          "kalender": "Valgfri: kalenderen, aktiviteter fra Aula skrives i (fx familiens kalender).",
+          "ai_task": "Valgfri: AI-entitet, der læser beskeder og opslag. Teksterne om dine børn sendes til denne AI. Uden AI får du kun korte beskeder, ingen aftaler fra tekster og intet dagsresumé.",
+          "resume_tid": "Tidligste tidspunkt, resuméet sendes (det venter på dagens opslag til kl. 17.30).",
+          "ignorer": "Adskilt med komma. Beskeder fra afsendere, der indeholder et af navnene (fx jeres egne), behandles ikke.",
+          "afhentere": "Valgfri, adskilt med komma. Advarsel, hvis Aula siger, at et barn gik med en anden (en del af navnet er nok).",
+          "personer": "Valgfri, til afhentningsvagten. Tom = alle personer i Home Assistant.",
+          "skygge": "Læs og vis alt, men send intet og skriv intet i kalendere."
+        }
+      },
+      "steder": {
+        "title": "Hvor ligger institutionen?",
+        "description": "Vi har slået {institutioner} op i OpenStreetMap. Tjek nålen på kortet, og flyt den, hvis den står forkert. Cirklen er, hvor tæt på der tæller som 'ved institutionen'. Kun institutionens navn og kommune blev sendt til OpenStreetMap.\n\nIkke fundet: {ikke_fundet}. Nålen står ved jeres hjem – I SKAL flytte den hen til institutionen, ellers tror vagten, at hjemmet er institutionen."
+      }
+    },
+    "abort": {
+      "already_configured": "PHome Aula er allerede sat op.",
+      "single_instance_allowed": "PHome Aula er allerede sat op.",
+      "aula_mangler": "Aula-integrationen er ikke installeret eller ikke startet. Installér og sæt Aula op først.",
+      "aula_svarer_ikke": "Aula svarede ikke. Tjek at Aula-integrationen er logget ind, og prøv igen.",
+      "ingen_boern": "Aula fandt ingen børn på dit login."
+    },
+    "error": {
+      "mindst_et_barn": "Vælg mindst ét barn."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "PHome Aula",
+        "data": {
+          "boern": "Børn",
+          "funktioner": "Funktioner",
+          "notify": "Telefoner",
+          "kalender": "Kalender",
+          "ai_task": "AI",
+          "resume_tid": "Dagens resumé fra kl.",
+          "ignorer": "Spring afsendere over",
+          "afhentere": "Må hente",
+          "personer": "Personer, der henter",
+          "skygge": "Skyggetilstand"
+        },
+        "data_description": {
+          "boern": "De børn, der skal følges.",
+          "funktioner": "Vælg, hvad PHome Aula skal gøre. Det, der ikke er valgt, er slået fra. Funktioner mærket AI kræver en AI nedenfor.",
+          "notify": "Telefoner, der får beskeder (mobilappens notify-tjenester).",
+          "kalender": "Valgfri: kalenderen, aktiviteter fra Aula skrives i (fx familiens kalender).",
+          "ai_task": "Valgfri: AI-entitet, der læser beskeder og opslag. Teksterne om dine børn sendes til denne AI. Uden AI får du kun korte beskeder, ingen aftaler fra tekster og intet dagsresumé.",
+          "resume_tid": "Tidligste tidspunkt, resuméet sendes (det venter på dagens opslag til kl. 17.30).",
+          "ignorer": "Adskilt med komma. Beskeder fra afsendere, der indeholder et af navnene (fx jeres egne), behandles ikke.",
+          "afhentere": "Valgfri, adskilt med komma. Advarsel, hvis Aula siger, at et barn gik med en anden (en del af navnet er nok).",
+          "personer": "Valgfri, til afhentningsvagten. Tom = alle personer i Home Assistant.",
+          "skygge": "Læs og vis alt, men send intet og skriv intet i kalendere."
+        }
+      },
+      "steder": {
+        "title": "Hvor ligger institutionen?",
+        "description": "Vi har slået {institutioner} op i OpenStreetMap. Tjek nålen på kortet, og flyt den, hvis den står forkert. Cirklen er, hvor tæt på der tæller som 'ved institutionen'. Kun institutionens navn og kommune blev sendt til OpenStreetMap.\n\nIkke fundet: {ikke_fundet}. Nålen står ved jeres hjem – I SKAL flytte den hen til institutionen, ellers tror vagten, at hjemmet er institutionen."
+      }
+    },
+    "error": {
+      "mindst_et_barn": "Vælg mindst ét barn."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "status": {
+        "name": "Aula"
+      }
+    }
+  },
+  "selector": {
+    "funktioner": {
+      "options": {
+        "beskeder": "Beskeder: AI læser nye Aula-beskeder, skriver aktiviteter i kalenderen og giver besked",
+        "opslag": "Opslag: vigtige opslag fra skolen/børnehaven sendes til telefonerne (AI)",
+        "resume": "Dagens resumé af børnenes dag (AI)",
+        "fremmoede": "Komme/gå: status og planlagte komme- og hentetider",
+        "afhentning": "Afhentningsvagt: advarsel ved ukendt afhenter, eller udstempling mens ingen af jer var der",
+        "ferie": "Ferie og lukkedage: ferieanmodninger med påmindelse før svarfristen",
+        "skole": "Skole: ugeplan, lektier, huskeliste, skolemad + ugens overblik om søndagen (AI)",
+        "synk": "Kopiér Aula-kalendrene (skema, ugeplan, samtaler) til jeres kalender – nogle kalendere (fx iCloud) kan ikke ryddes fra Home Assistant",
+        "foedselsdage": "Fødselsdage i kalenderen"
+      }
+    }
+  },
+  "exceptions": {
+    "ikke_klar": {
+      "message": "PHome Aula er ikke sat op eller ikke startet."
+    },
+    "aula_mangler": {
+      "message": "Aula-integrationen er ikke startet endnu."
+    }
+  },
+  "services": {
+    "dagens_resume": {
+      "name": "Dagens resumé nu",
+      "description": "Lav og send dagens resumé nu.",
+      "fields": {
+        "proev": {
+          "name": "Kun prøve",
+          "description": "Lav det, men send intet."
+        }
+      }
+    },
+    "synk_kalendere": {
+      "name": "Kopiér Aula-kalendrene",
+      "description": "Kopiér manglende Aula-aftaler til kalenderen nu.",
+      "fields": {
+        "proev": {
+          "name": "Kun prøve",
+          "description": "Vis dem, men opret intet."
+        }
+      }
+    },
+    "ugens_overblik": {
+      "name": "Ugens overblik nu",
+      "description": "Lav og send skoleugens overblik nu (AI).",
+      "fields": {
+        "proev": {
+          "name": "Kun prøve",
+          "description": "Lav det, men send intet."
+        }
+      }
+    },
+    "hent_opslag": {
+      "name": "Hent opslag",
+      "description": "Hent og behandl nye opslag nu.",
+      "fields": {
+        "proev": {
+          "name": "Kun prøve",
+          "description": "Vis nye opslag, men behandl intet."
+        }
+      }
+    },
+    "proev_besked": {
+      "name": "Prøv en besked",
+      "description": "Lad AI'en læse en besked og vis tolkningen. Intet oprettes eller sendes.",
+      "fields": {
+        "afsender": {
+          "name": "Afsender",
+          "description": ""
+        },
+        "emne": {
+          "name": "Emne",
+          "description": ""
+        },
+        "tekst": {
+          "name": "Tekst",
+          "description": ""
+        }
+      }
+    }
+  }
+}

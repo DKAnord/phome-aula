@@ -1,0 +1,346 @@
+"""Ren logik (ingen HA): tekst, AI-svar, opslag, kalendere og afhentning. Overført fra de oprindelige YAML-pakker."""
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+from datetime import date, datetime, time, timedelta
+
+FOEDSELSDAG = re.compile(r"f[øo]dsel|f[øo]delsdag|🎂|birthday|fylder", re.IGNORECASE)
+_TAG = re.compile(r"<[^>]+>")
+_MELLEMRUM = re.compile(r"\s+")
+MAKS_EVENTS = 4
+MAKS_SYNK = 25
+MAKS_SKEMA = 12  # flere skemalektioner end dette på 30 dage kopieres ikke (ville fylde kalenderen)
+
+
+def ren(tekst: object) -> str:
+    """HTML → én linje tekst."""
+    return _MELLEMRUM.sub(" ", _TAG.sub(" ", str(tekst or ""))).strip()
+
+
+def fingeraftryk(emne: object, afsender: object, tekst: object) -> str:
+    return hashlib.md5(f"{emne or ''}|{afsender or ''}|{tekst or ''}".encode()).hexdigest()
+
+
+def egen(afsender: object, ignorer: list[str]) -> bool:
+    """Skrevet af familien selv (afsenderen indeholder et af navnene)?"""
+    a = str(afsender or "").lower()
+    return any(n.strip().lower() in a for n in ignorer if n.strip())
+
+
+def navne(tekst: object) -> list[str]:
+    return [n.strip() for n in str(tekst or "").split(",") if n.strip()]
+
+
+def titel(fornavn: str, navn: str) -> str:
+    navn = navn.strip()
+    return navn if navn.lower().startswith(fornavn.lower()) else f"{fornavn} · {navn}"
+
+
+def events(raa: object, boern: list[dict], i_dag: date, uden_foedselsdage: bool) -> list[dict]:
+    """AI'ens events_json → gyldige aftaler (dato -1..120 dage frem, højst 4). Ugyldigt svar → []."""
+    try:
+        liste = json.loads(raa) if isinstance(raa, str) else []
+    except ValueError:
+        return []
+    fornavne = {b["fornavn"].lower(): b["fornavn"] for b in boern}
+    ud = []
+    for e in liste if isinstance(liste, list) else []:
+        if not isinstance(e, dict) or not str(e.get("titel") or "").strip():
+            continue
+        try:
+            dag = date.fromisoformat(str(e.get("dato", "")))
+        except ValueError:
+            continue
+        navn = str(e["titel"]).strip()[:80]
+        if not 0 <= (dag - i_dag).days <= 120 or (uden_foedselsdage and FOEDSELSDAG.search(navn)):
+            continue
+        start, slut = _kl(e.get("start")), _kl(e.get("slut"))
+        barn = fornavne.get(str(e.get("barn") or "").strip().lower()) or (boern[0]["fornavn"] if len(boern) == 1 else "")
+        ud.append({"titel": navn, "dato": dag.isoformat(), "start": start, "slut": slut if start else "",
+                   "hele_dagen": e.get("hele_dagen", not start) in (True, "true", "True") or not start,
+                   "medbring": str(e.get("medbring") or "").strip()[:200], "barn": barn})
+    return ud[:MAKS_EVENTS]
+
+
+def _kl(v: object) -> str:
+    """'8:00' → '08:00'; ugyldigt (fx '12:60', 'ni') → ''."""
+    try:
+        return time.fromisoformat(str(v or "").strip().zfill(5)).strftime("%H:%M")
+    except ValueError:
+        return ""
+
+
+def kalender_data(e: dict, beskrivelse: str) -> dict:
+    """En tolket aftale → data til calendar.create_event (hele dagen eller med tid; uden sluttid: 1 time)."""
+    navn = titel(e["barn"], e["titel"]) if e["barn"] else e["titel"]
+    d = {"summary": navn, "description": beskrivelse}
+    if e["hele_dagen"]:
+        dag = date.fromisoformat(e["dato"])
+        return d | {"start_date": dag.isoformat(), "end_date": (dag + timedelta(days=1)).isoformat()}
+    start = datetime.fromisoformat(f"{e['dato']}T{e['start']}:00")
+    slut = datetime.fromisoformat(f"{e['dato']}T{e['slut']}:00") if e["slut"] else start + timedelta(hours=1)
+    if slut <= start:
+        slut = start + timedelta(hours=1)
+    return d | {"start_date_time": start.isoformat(sep=" "), "end_date_time": slut.isoformat(sep=" ")}
+
+
+def beskrivelse(e: dict, resume: str) -> str:
+    return (f"Medbring: {e['medbring']}. " if e["medbring"] else "") + "Fra Aula (auto) - " + (resume or "se besked i Aula")
+
+
+def medbring(beskr: object) -> str:
+    d = str(beskr or "")
+    if "Medbring: " not in d:
+        return ""
+    return d.split("Medbring: ", 1)[1].split(" Fra Aula", 1)[0].strip(" .")
+
+
+def dublet(summary: str, start: str, eksisterende: list[dict]) -> bool:
+    """Samme titel samme dag står allerede i kalenderen?"""
+    return any(x.get("summary") == summary and str(x.get("start", "")).startswith(start[:10]) for x in eksisterende)
+
+
+def synk_nye(aula: dict[str, list[dict]], barn_for: dict[str, str], eksisterende: list[dict], uden_foedselsdage: bool) -> list[dict]:
+    """Aula-kalendrenes aftaler (entity_id → events), der mangler i kalenderen. barn_for: entity_id → barnets fornavn."""
+    ud: list[dict] = []
+    for eid, evs in aula.items():
+        if eid.startswith("calendar.skoleskema") and len(evs) > MAKS_SKEMA:
+            continue
+        if uden_foedselsdage and eid.startswith("calendar.fodselsdage"):
+            continue
+        for e in evs:
+            s = str(e.get("summary") or "").strip()
+            if not s or (uden_foedselsdage and FOEDSELSDAG.search(s)):
+                continue
+            t = titel(barn_for.get(eid, ""), s) if barn_for.get(eid) else s
+            if dublet(t, e["start"], eksisterende) or any(n["summary"] == t and n["start"][:10] == e["start"][:10] for n in ud):
+                continue
+            ud.append({"summary": t, "start": e["start"], "end": e["end"], "location": e.get("location") or ""})
+    return ud[:MAKS_SYNK]
+
+
+def synk_data(n: dict) -> dict:
+    d = {"summary": n["summary"], "description": "Fra Aula (auto)"} | ({"location": n["location"]} if n["location"] else {})
+    if "T" not in n["start"]:
+        return d | {"start_date": n["start"], "end_date": n["end"]}
+    return d | {"start_date_time": n["start"], "end_date_time": n["end"]}
+
+
+def _start(e: dict) -> tuple[str, str]:
+    """(dato, tid) – 'Hele dagen' uden klokkeslæt. Starttider fra HA er lokale ISO-tider."""
+    s = str(e.get("start", ""))
+    if "T" not in s:
+        return s[:10], "Hele dagen"
+    return s[:10], s[11:16].replace(":", ".")
+
+
+def aftaler(evs: list[dict], fornavne: list[str], maks: int = 12) -> list[dict]:
+    """Kalenderens aftaler for børnene (navnet i titlen) → panelets liste."""
+    m = [f.lower() for f in fornavne]
+    ud = []
+    for e in sorted(evs, key=lambda x: str(x.get("start", ""))):
+        s = str(e.get("summary") or "")
+        if not any(f in s.lower() for f in m) or "🎂" in s:
+            continue
+        dato, tid = _start(e)
+        navn = s
+        for f in fornavne:
+            navn = navn.replace(f"{f} · ", "")
+        ud.append({"dato": dato, "tid": tid, "navn": navn.strip(), "medbring": medbring(e.get("description"))})
+    return ud[:maks]
+
+
+def liste(evs: list[dict], maks: int) -> list[dict]:
+    return [{"dato": d, "tid": t, "navn": str(e.get("summary") or "").strip()}
+            for e in sorted(evs, key=lambda x: str(x.get("start", ""))) for d, t in [_start(e)]][:maks]
+
+
+def opslag(svar: object, boern: list[dict], lokal) -> list[dict]:
+    """aula.api_call(posts.getAllPosts) → opslag. lokal: ISO-tid → lokal datetime. Gruppe: 'gruppe' (barnets egen), 'institution' eller 'andet'."""
+    data = svar.get("data") if isinstance(svar, dict) else None
+    poster = data.get("posts") if isinstance(data, dict) else None
+    ud = []
+    for p in poster if isinstance(poster, list) else []:
+        if not isinstance(p, dict) or p.get("id") is None:
+            continue
+        grupper = ", ".join(str(g.get("name") or "") for g in p.get("sharedWithGroups") or [] if isinstance(g, dict))
+        try:
+            tid = lokal(str(p.get("timestamp")))
+        except (TypeError, ValueError):
+            continue
+        ud.append({"id": str(p["id"]), "titel": str(p.get("title") or "")[:120],
+                   "tekst": ren((p.get("content") or {}).get("html") if isinstance(p.get("content"), dict) else "")[:1800],
+                   "tid": tid.isoformat(), "afsender": str((p.get("ownerProfile") or {}).get("fullName") or ""),
+                   "gruppe": grupper, "slags": slags(grupper, boern),
+                   "billeder": len(p.get("attachments") or [])})
+    return ud
+
+
+def slags(grupper: str, boern: list[dict]) -> str:
+    g = grupper.lower()
+    if any(b.get("gruppe") and b["gruppe"].lower() in g for b in boern):
+        return "gruppe"
+    if any(b.get("institution") and b["institution"].lower() in g for b in boern):
+        return "institution"
+    return "andet"
+
+
+def nye_opslag(poster: list[dict], set_ids: list[str], foerste: bool, i_dag: date, maks: int = 5) -> list[dict]:
+    """Ubehandlede opslag (ældste først). Første kørsel: kun dagens – ældre markeres som set."""
+    return [p for p in reversed(poster) if p["id"] not in set_ids and p["tekst"]
+            and (not foerste or p["tid"][:10] == i_dag.isoformat())][:maks]
+
+
+def husk_ids(set_ids: list[str], poster: list[dict]) -> list[str]:
+    ud = list(dict.fromkeys(set_ids + [p["id"] for p in poster]))
+    return ud[-40:]
+
+
+def tilstede(barn: str, status: str, ind: object, ud: object) -> str:
+    ind_, ud_ = str(ind or "").replace(":", "."), str(ud or "").replace(":", ".")
+    if status == "Gået" and ind and ud:
+        return f"{barn} kom kl. {ind_} og blev hentet kl. {ud_}."
+    if ind:
+        return f"{barn} kom kl. {ind_} og er der stadig."
+    return f"{barn}s fremmøde i dag kendes ikke (måske fri eller syg)."
+
+
+def fremmed_afhenter(exit_with: object, tilladte: list[str]) -> bool:
+    """Aula siger, at barnet gik med en, der ikke står på listen (delstreng, små bogstaver)."""
+    e = str(exit_with or "").strip().lower()
+    return bool(tilladte) and e not in ("", "none", "unknown", "null") and not any(t.lower() in e for t in tilladte)
+
+
+def profiler(svar: object) -> tuple[list[dict], list[int], list[str]]:
+    """aula.api_call(profiles.getProfilesByLogin) → (børn, forældrenes profil-id'er, forældrenes navne)."""
+    data = svar.get("data") if isinstance(svar, dict) else None
+    boern: dict[int, dict] = {}
+    voksne: list[int] = []
+    navne_: list[str] = []
+    for prof in (data.get("profiles") if isinstance(data, dict) else None) or []:
+        for ip in prof.get("institutionProfiles") or []:
+            if isinstance(ip.get("id"), int):
+                voksne.append(ip["id"])
+            if ip.get("fullName") and ip["fullName"] not in navne_:
+                navne_.append(ip["fullName"])
+        for c in prof.get("children") or []:
+            ip = c.get("institutionProfile") or {}
+            if not isinstance(c.get("id"), int):
+                continue
+            navn = str(c.get("name") or ip.get("fullName") or "").strip()
+            fornavn = (str(ip.get("firstName") or navn).split() or ["Barn"])[0]
+            boern[c["id"]] = {"id": c["id"], "navn": navn, "fornavn": fornavn,
+                              "institution": str(ip.get("institutionName") or "").strip(), "gruppe": str(ip.get("metadata") or "").strip(),
+                              "kommune": str(ip.get("municipalityName") or "").strip(),
+                              "kode": str(ip.get("institutionCode") or c.get("institutionCode") or "").strip()}
+    return list(boern.values()), list(dict.fromkeys(voksne)), navne_
+
+
+# ---------- fremmøde, ferie og lukkedage (aula.api_call, presence.*) ----------
+def _data(svar: object) -> object:
+    """Aula-svarets data – None, hvis Aula ikke tilbyder funktionen her (statuskode ≠ 0)."""
+    if not isinstance(svar, dict) or (svar.get("status") or {}).get("code") not in (0, None):
+        return None
+    return svar.get("data")
+
+
+def _hhmm(v: object) -> str:
+    s = _kl(str(v)[:5]) if v else ""
+    return "" if s in ("", "23:59") else s
+
+
+def tider(svar: object) -> dict[int, list[dict]]:
+    """presence.getPresenceTemplates → {barn-id: [{dato, ind, ud, ferie}]}. Tomme tider (standard) bliver ''."""
+    data = _data(svar)
+    ud: dict[int, list[dict]] = {}
+    for uge in (data.get("presenceWeekTemplates") if isinstance(data, dict) else None) or []:
+        bid = (uge.get("institutionProfile") or {}).get("id")
+        if not isinstance(bid, int):
+            continue
+        for d in uge.get("dayTemplates") or []:
+            if isinstance(d, dict) and d.get("byDate"):
+                ud.setdefault(bid, []).append({"dato": str(d["byDate"])[:10], "ind": _hhmm(d.get("entryTime")), "ud": _hhmm(d.get("exitTime")),
+                                               "ferie": bool(d.get("isOnVacation"))})
+    return ud
+
+
+def ferie(svar: object, i_dag: date) -> list[dict]:
+    """presence.getVacationRegistrationsByChildren → ferieanmodninger, der ikke er slut. Sorteret efter start."""
+    data = _data(svar)
+    ud = []
+    for b in data if isinstance(data, list) else []:
+        bid = (b.get("child") or {}).get("id") if isinstance(b, dict) else None
+        for r in (b.get("vacationRegistrations") if isinstance(b, dict) else None) or []:
+            til = str(r.get("endDate") or r.get("startDate") or "")[:10]
+            if not r.get("startDate") or til < i_dag.isoformat():
+                continue
+            ud.append({"id": r.get("vacationRegistrationId"), "barn": bid, "titel": ren(r.get("title")) or "Ferie",
+                       "fra": str(r["startDate"])[:10], "til": til, "frist": str(r.get("responseDeadline") or "")[:10],
+                       "mangler": bool(r.get("isMissingAnswer")), "note": ren(r.get("noteToGuardian"))[:600]})
+    return sorted(ud, key=lambda x: x["fra"])
+
+
+def lukkedage(svar: object, i_dag: date) -> list[dict]:
+    """presence.getClosedDays → lukkedage, der ikke er slut.
+    shortcut: elementernes form er ikke set (svaret var tomt i test) – alt med en dato og et navn tages med; ret når et rigtigt svar ses."""
+    ud: list[dict] = []
+
+    def gaa(x: object, kode: str) -> None:
+        if isinstance(x, list):
+            for y in x:
+                gaa(y, kode)
+        elif isinstance(x, dict):
+            kode = str(x.get("institutionCode") or kode)
+            fra = str(x.get("startDate") or x.get("date") or x.get("fromDate") or "")[:10]
+            if len(fra) == 10:
+                til = str(x.get("endDate") or x.get("toDate") or fra)[:10]
+                if til >= i_dag.isoformat():
+                    ud.append({"kode": kode, "fra": fra, "til": til,
+                               "titel": ren(x.get("name") or x.get("title") or x.get("description")) or "Lukket"})
+                return
+            for v in x.values():
+                gaa(v, kode)
+
+    gaa(_data(svar), "")
+    return sorted({(d["kode"], d["fra"], d["titel"]): d for d in ud}.values(), key=lambda d: d["fra"])
+
+
+def ferie_paamind(f: dict, mindet: list[str], i_dag: date, varsel: int) -> str | None:
+    """Hvilken påmindelse en ferieanmodning skal have nu: 'ny' (første gang), 'frist' (få dage før svarfristen) eller None."""
+    if not f["mangler"] or (f["frist"] and f["frist"] < i_dag.isoformat()):
+        return None
+    if "ny" not in mindet:
+        return "ny"
+    if f["frist"] and "frist" not in mindet and (date.fromisoformat(f["frist"]) - i_dag).days <= varsel:
+        return "frist"
+    return None
+
+
+# ---------- skole (attributter på Aula-integrationens børnesensor) ----------
+TOM = ("not available", "min uddannelse opgaver not available", "")
+
+
+def _tekst(v: object, maks: int = 1500) -> str:
+    t = ren(v)
+    return "" if t.lower() in TOM or "har ingen påmindelser" in t.lower() else t[:maks]
+
+
+def skole(a: dict, i_dag: date) -> dict:
+    """Barnets skoledata fra sensorens attributter – kun det, der findes. Tom dict, hvis der intet er."""
+    ud: dict = {}
+    for k, n in (("ugeplan", "ugeplan"), ("ugeplan_next", "ugeplan_naeste"), ("huskelisten", "huskeliste")):
+        if t := _tekst(a.get(k)):
+            ud[n] = t
+    opg = []
+    for o in (a.get("mu_opgaver_data") or []) + (a.get("mu_opgaver_next_data") or []):
+        if isinstance(o, dict) and o.get("titel"):
+            fag = o.get("fag")
+            opg.append({"titel": ren(o["titel"])[:120], "dato": str(o.get("dato") or "")[:10],
+                        "fag": ", ".join(map(str, fag)) if isinstance(fag, list) else ren(fag), "indhold": ren(o.get("indhold"))[:300]})
+    if opg:
+        ud["opgaver"] = sorted(opg, key=lambda o: o["dato"] or "9")[:12]
+    if a.get("skolemad_today"):
+        ud["skolemad"] = ren(a["skolemad_today"])[:120]
+    return ud

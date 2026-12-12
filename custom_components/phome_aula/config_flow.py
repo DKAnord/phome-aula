@@ -1,0 +1,143 @@
+"""Opsætning: børnene findes via Aula, institutionerne i OpenStreetMap; resten vælges. Alt kan rettes bagefter under Indstillinger.
+Trin 1: børn og valg. Trin 2: institutionernes placering på et kort (kun hvis afhentningsvagten er slået til)."""
+from __future__ import annotations
+
+from typing import Any
+
+import voluptuous as vol
+
+from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import selector as sel
+
+from . import sted, tolk
+from .const import (
+    AULA, CONF_AFHENTERE, CONF_AI, CONF_BOERN, CONF_FUNKTIONER, CONF_IGNORER, CONF_KALENDER, CONF_NOTIFY, CONF_PERSONER, CONF_RESUME_TID,
+    CONF_SKYGGE, CONF_STEDER, CONF_VOKSNE, DOMAIN, FUNKTIONER, STANDARD_FUNKTIONER, STANDARD_RESUME_TID,
+)
+
+
+async def _find(hass: HomeAssistant) -> tuple[list[dict], list[int], list[str]] | str:
+    """Børn og forældre fra Aula – eller en fejlnøgle."""
+    if not hass.services.has_service(AULA, "api_call"):
+        return "aula_mangler"
+    try:
+        r = await hass.services.async_call(AULA, "api_call", {"uri": "?method=profiles.getProfilesByLogin"}, blocking=True, return_response=True)
+    except (HomeAssistantError, ValueError, vol.Invalid):
+        return "aula_svarer_ikke"
+    boern, voksne, navne = tolk.profiler(r)
+    return (boern, voksne, navne) if boern else "ingen_boern"
+
+
+def _schema(hass: HomeAssistant, boern: list[dict], d: dict) -> vol.Schema:
+    notify = sorted(f"notify.{s}" for s in hass.services.async_services_for_domain("notify") if s.startswith("mobile_app_"))
+    valgfri = lambda k: vol.Optional(k, description={"suggested_value": d.get(k)})  # noqa: E731 – tomt felt må kunne ryddes
+    return vol.Schema({
+        vol.Required(CONF_BOERN, default=[str(b["id"]) for b in d.get(CONF_BOERN, boern)]): sel.SelectSelector(sel.SelectSelectorConfig(
+            options=[sel.SelectOptionDict(value=str(b["id"]), label=f"{b['navn']} – {b['institution']}") for b in boern], multiple=True)),
+        vol.Required(CONF_FUNKTIONER, default=list(d.get(CONF_FUNKTIONER, STANDARD_FUNKTIONER))): sel.SelectSelector(sel.SelectSelectorConfig(
+            options=list(FUNKTIONER), multiple=True, translation_key="funktioner", mode=sel.SelectSelectorMode.LIST)),
+        valgfri(CONF_NOTIFY): sel.SelectSelector(sel.SelectSelectorConfig(options=notify, multiple=True, custom_value=True)),
+        valgfri(CONF_KALENDER): sel.EntitySelector(sel.EntitySelectorConfig(domain="calendar")),
+        valgfri(CONF_AI): sel.EntitySelector(sel.EntitySelectorConfig(domain="ai_task")),
+        vol.Required(CONF_RESUME_TID, default=d.get(CONF_RESUME_TID, STANDARD_RESUME_TID)): sel.TimeSelector(),
+        valgfri(CONF_IGNORER): sel.TextSelector(),
+        valgfri(CONF_AFHENTERE): sel.TextSelector(),
+        valgfri(CONF_PERSONER): sel.EntitySelector(sel.EntitySelectorConfig(domain="person", multiple=True)),
+        vol.Required(CONF_SKYGGE, default=d.get(CONF_SKYGGE, True)): sel.BooleanSelector(),
+    })
+
+
+def _gem(svar: dict, boern: list[dict]) -> tuple[dict, dict]:
+    """Formularen → indstillinger (valgte børn som hele poster) + fejl."""
+    valgt = [b for b in boern if str(b["id"]) in svar.get(CONF_BOERN, [])]
+    return svar | {CONF_BOERN: valgt}, ({} if valgt else {CONF_BOERN: "mindst_et_barn"})
+
+
+class _Steder:
+    """Fælles trin 2: én kortnål pr. institution. Gemt placering → OpenStreetMap → Home Assistants egen placering."""
+
+    hass: HomeAssistant
+    _valg: dict
+
+    async def _forslag(self, gamle: dict) -> dict[str, dict]:
+        ud: dict[str, dict] = {}
+        for b in self._valg[CONF_BOERN]:
+            i = b["institution"]
+            if i in ud:
+                continue
+            fund = gamle.get(i) or await sted.find(self.hass, i, b.get("kommune", ""))
+            if not fund:
+                self._ikke_fundet.append(i)
+            ud[i] = {"radius": sted.RADIUS_M} | (fund or {"latitude": self.hass.config.latitude, "longitude": self.hass.config.longitude})
+        return ud
+
+    async def _steder_trin(self, step_id: str, user_input: dict | None, gamle: dict, faerdig) -> ConfigFlowResult:
+        if "afhentning" not in self._valg.get(CONF_FUNKTIONER, []):  # ingen afhentningsvagt: ingen placering nødvendig
+            return faerdig(self._valg | {CONF_STEDER: gamle})
+        if user_input is not None:
+            return faerdig(self._valg | {CONF_STEDER: {k: {"latitude": v["latitude"], "longitude": v["longitude"],
+                                                           "radius": v.get("radius", sted.RADIUS_M)} for k, v in user_input.items()}})
+        self._ikke_fundet: list[str] = []
+        forslag = await self._forslag(gamle)
+        fundet = [i for i in forslag if i not in self._ikke_fundet]
+        return self.async_show_form(  # type: ignore[attr-defined]
+            step_id=step_id, data_schema=vol.Schema({vol.Required(i, default=v): sel.LocationSelector(sel.LocationSelectorConfig(radius=True))
+                                                     for i, v in forslag.items()}),
+            description_placeholders={"institutioner": ", ".join(fundet) or "-", "ikke_fundet": ", ".join(self._ikke_fundet) or "-"})
+
+
+class PHomeAulaConfigFlow(_Steder, ConfigFlow, domain=DOMAIN):
+    VERSION = 1
+
+    def __init__(self) -> None:
+        self._boern: list[dict] = []
+        self._voksne: list[int] = []
+        self._navne: list[str] = []
+        self._valg: dict = {}
+
+    async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        if not self._boern:
+            r = await _find(self.hass)
+            if isinstance(r, str):
+                return self.async_abort(reason=r)
+            self._boern, self._voksne, self._navne = r
+        fejl = {}
+        if user_input is not None:
+            self._valg, fejl = _gem(user_input, self._boern)
+            if not fejl:
+                return await self.async_step_steder()
+        start = {CONF_IGNORER: ", ".join(self._navne)} | (user_input or {})
+        if user_input is not None:
+            start[CONF_BOERN] = [b for b in self._boern if str(b["id"]) in user_input.get(CONF_BOERN, [])]
+        return self.async_show_form(step_id="user", data_schema=_schema(self.hass, self._boern, start), errors=fejl,
+                                    description_placeholders={"boern": ", ".join(b["navn"] for b in self._boern)})
+
+    async def async_step_steder(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        return await self._steder_trin("steder", user_input, {}, lambda o: self.async_create_entry(
+            title="PHome Aula", data={CONF_VOKSNE: self._voksne}, options=o))
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(entry: ConfigEntry) -> OptionsFlow:
+        return Indstillinger()
+
+
+class Indstillinger(_Steder, OptionsFlow):
+    def __init__(self) -> None:
+        self._valg: dict = {}
+
+    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        r = await _find(self.hass)
+        boern = r[0] if not isinstance(r, str) else self.config_entry.options[CONF_BOERN]  # Aula nede: de kendte børn
+        fejl = {}
+        if user_input is not None:
+            self._valg, fejl = _gem(user_input, boern)
+            if not fejl:
+                return await self.async_step_steder()
+        return self.async_show_form(step_id="init", data_schema=_schema(self.hass, boern, dict(self.config_entry.options)), errors=fejl)
+
+    async def async_step_steder(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        return await self._steder_trin("steder", user_input, self.config_entry.options.get(CONF_STEDER) or {},
+                                       lambda o: self.async_create_entry(data=o))

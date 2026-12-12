@@ -1,0 +1,98 @@
+<p align="center"><b>PHome Aula – familiens Aula i Home Assistant: beskeder læst for jer, aftaler i kalenderen, dagens resumé og tryg afhentning.</b><br>
+<i>Aula companion for Home Assistant (Danish schools and day care). English summary at the bottom.</i></p>
+
+> **Uofficiel.** PHome Aula er ikke lavet af, godkendt af eller forbundet med Aula eller KOMBIT. "Aula" nævnes kun for at sige,
+> hvad integrationen arbejder sammen med.
+
+---
+
+PHome Aula bygger oven på [Aula-integrationen](https://github.com/scaarup/aula), som henter jeres data fra Aula. PHome Aula
+læser de nye beskeder og opslag, finder det, I skal gøre eller huske, skriver aktiviteter i jeres kalender og sender en kort besked
+til jeres telefoner. I sidepanelet **Aula** ser I børnenes dag, hvad der skal i tasken, ugen og de seneste opslag.
+
+## Det kan den
+
+Til både dagtilbud og skole. Under **Funktioner** vælger I selv, hvad der skal være slået til – resten er slået fra
+(standard: alt undtagen kopiering af Aula-kalendrene). Funktioner, institutionen ikke bruger, viser bare intet.
+
+- **Beskeder læst for jer** – en ny Aula-besked læses af den AI, I vælger. Er den relevant, får I et kort resumé og hvad I skal gøre
+  ("Pak madpakke og drikkedunk"). Haster den (i dag/i morgen), får I en tidsfølsom besked.
+- **Aktiviteter i kalenderen** – ture, lukkedage, møder m.m. med dato skrives i den kalender, I vælger, med "Medbring: …". Står
+  aftalen der allerede samme dag, oprettes den ikke igen.
+- **Opslag fra institutionen** – hentes hvert 20. minut kl. 6–20. Dagbogsopslag uden noget at gøre giver ingen besked; de kommer i
+  dagens resumé.
+- **Dagens resumé** – på hverdage, fra det tidspunkt I vælger (standard 15.30): 2–3 sætninger om, hvad børnene har lavet, og hvad I
+  skal huske. Venter på dagens opslag til kl. 17.30. Er barnet ikke mødt, og er der intet opslag, sendes intet.
+- **Komme/gå** – status lige nu og de planlagte komme- og hentetider for ugen.
+- **Ferie og lukkedage** – institutionens ferieanmodninger ("Dagene op til jul") med svarfrist og status (besvaret/mangler svar) og
+  lukkedage. Mangler I at svare, får I en besked – og igen to dage før fristen. Selve svaret giver I i Aula.
+- **Skole** – ugeplan, lektier/opgaver (Min Uddannelse), huskeliste og dagens skolemad, når skolen bruger dem – og et kort
+  **ugens overblik** med AI søndag kl. 18.
+- **Kopiér Aula-kalendrene** – skema, ugeplan og samtaler kopieres til jeres kalender (store skemaer springes over). Standard fra.
+- **Fødselsdage** – fødselsdage fra Aula i kalenderen (kan slås fra).
+- **Tryg afhentning** – advarsel, hvis Aula siger, at barnet gik med en, der ikke står på jeres liste, eller hvis barnet stemples
+  ud, og ingen af jer har været ved institutionen de sidste 45 minutter. **Ingen zone skal oprettes:** institutionen slås op i
+  OpenStreetMap ud fra navn og kommune fra Aula, og I bekræfter stedet på et kort under opsætningen.
+- **Sidepanel** – børnenes dag lige nu med tidslinje, dagens resumé (og "Lav resumé nu"), pak tasken i dag og i morgen, ulæst besked,
+  ugen, seneste opslag og samtaler. Følger jeres Home Assistant-tema.
+- **Skyggetilstand** – slået til fra start: alt læses og vises, men intet sendes og intet skrives i kalendere, før I slår den fra.
+
+## Krav
+
+- Home Assistant 2026.11 eller nyere.
+- [Aula-integrationen](https://github.com/scaarup/aula), sat op og logget ind med MitID (forælder).
+- Valgfrit: en AI-integration med AI-opgaver (`ai_task`), fx Google Gemini, OpenAI eller en lokal model (Ollama). Uden AI får I kun
+  korte beskeder om nye Aula-beskeder.
+- Valgfrit: Home Assistant-appen på telefonerne (beskeder og placering til afhentningsvagten) og en kalender (aktiviteter).
+
+## Installation
+
+1. Installér **Aula** og sæt den op.
+2. Installér **PHome Aula** fra Markedspladsen (HACS) og genstart Home Assistant.
+3. **Indstillinger → Enheder og tjenester → Tilføj integration → PHome Aula.** Børnene findes selv via Aula – vælg dem, og vælg
+   telefoner, kalender og AI.
+4. Se sidepanelet **Aula**. Når I er trygge ved det, I ser, så slå **Skyggetilstand** fra under integrationens indstillinger.
+
+## Børnedata og privatliv
+
+Beskeder og opslag fra Aula handler om jeres børn. Vælger I en AI i skyen, sendes teksterne dertil (kun teksten, ikke billeder).
+Vil I undgå det, så vælg en lokal model eller ingen AI. PHome Aula gemmer kun det, panelet viser (seneste resumé og behandlede
+opslag), lokalt i Home Assistant.
+
+- **Kun læsning i Aula:** PHome Aula læser fra Aula og ændrer aldrig noget dér – ingen svar på ferieanmodninger, ingen sygemelding,
+  ingen ændrede komme/gå-tider.
+- **OpenStreetMap:** ved opsætningen af afhentningsvagten sendes kun institutionens navn og kommune til OpenStreetMap (Nominatim) –
+  aldrig børnenes navne eller jeres position. Telefonernes placering bruges kun lokalt.
+
+## Tjenester
+
+| Tjeneste | Gør |
+|---|---|
+| `phome_aula.dagens_resume` | Lav og send dagens resumé nu (`proev: true` sender intet) |
+| `phome_aula.hent_opslag` | Hent og behandl nye opslag nu |
+| `phome_aula.ugens_overblik` | Lav og send skoleugens overblik nu (kræver AI) |
+| `phome_aula.synk_kalendere` | Kopiér manglende Aula-aftaler til kalenderen nu |
+| `phome_aula.proev_besked` | Lad AI'en læse en tekst og vis tolkningen – intet oprettes eller sendes |
+
+## Begrænsninger
+
+- Aula-integrationen viser kun den **seneste ulæste** besked og henter hvert 5. minut. Læser I beskeden i Aula-appen først, eller
+  kommer to beskeder inden for 5 minutter, kan en besked blive overset.
+- Nogle kalendere (fx iCloud via CalDAV) kan ikke slettes i fra Home Assistant. Ret fejl i kalender-appen.
+- **Eksperimentelt:** flere børn, skolefunktionerne (ugeplan, lektier, huskeliste, skolemad), lukkedage og afhentningsadvarslen
+  fra Aula ("gik med") er bygget efter Aulas data, men endnu kun afprøvet med ét børnehavebarn. Meld gerne tilbage under Issues.
+- Afhentningsvagten kræver, at telefonerne melder deres placering til Home Assistant, og at placeringen er frisk, når I henter.
+  Melder en telefon sjældent, kan der komme en falsk advarsel. Har I selv en zone ved institutionen, tæller den også.
+- Skolefunktionerne kræver, at de er slået til i Aula-integrationen (ugeplan, Min Uddannelse, skolemad).
+
+---
+
+## English summary
+
+PHome Aula is an unofficial companion for the [Aula integration](https://github.com/scaarup/aula) (Danish school and day-care
+platform). It lets an AI of your choice read new Aula messages and posts, writes dated activities to a calendar, sends short
+notifications to your phones, makes a daily summary of the children's day, shows planned check-in times, holiday requests
+(with a reminder before the answer deadline), closed days and school data (weekly plan, homework, school meal), and warns about
+unexpected pick-ups. Every feature can be turned on or off. PHome Aula only reads from Aula and never changes anything there. A sidebar panel
+shows the day at a glance. Shadow mode is on by default (nothing is sent or written until you turn it off). Message texts are
+sent to the AI you choose – pick a local model if you prefer.

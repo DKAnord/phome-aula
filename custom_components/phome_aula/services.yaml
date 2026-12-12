@@ -1,0 +1,37 @@
+dagens_resume:
+  fields:
+    proev:
+      default: false
+      selector:
+        boolean:
+synk_kalendere:
+  fields:
+    proev:
+      default: false
+      selector:
+        boolean:
+ugens_overblik:
+  fields:
+    proev:
+      default: false
+      selector:
+        boolean:
+hent_opslag:
+  fields:
+    proev:
+      default: false
+      selector:
+        boolean:
+proev_besked:
+  fields:
+    afsender:
+      selector:
+        text:
+    emne:
+      selector:
+        text:
+    tekst:
+      required: true
+      selector:
+        text:
+          multiline: true

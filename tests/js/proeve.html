@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="da"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PHome Aula – prøve</title>
+<style>
+  :root{--primary-background-color:#111827;--card-background-color:#1f2937;--primary-text-color:#f3f4f6;--secondary-text-color:#9ca3af;
+    --primary-color:#3b82f6;--divider-color:#374151;--success-color:#34d399;--warning-color:#fbbf24;--text-primary-color:#fff}
+  body.lys{--primary-background-color:#f5f5f5;--card-background-color:#fff;--primary-text-color:#212121;--secondary-text-color:#6b7280;--divider-color:#e5e7eb}
+  body{margin:0}
+</style></head>
+<body>
+<phome-aula-panel></phome-aula-panel>
+<script src="../../custom_components/phome_aula/www/phome-aula-panel.js"></script>
+<script>
+  // Opdigtede data – samme form som sensor.phome_aula
+  if (location.hash === "#lys") document.body.classList.add("lys");
+  const nu = new Date(), d = (n) => { const x = new Date(nu); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); };
+  const t = (timer) => new Date(nu.getTime() - timer * 36e5).toISOString();
+  const attr = {
+    boern: [{ fornavn: "Ida", institution: "Solsikken", gruppe: "Mariehønen", status: "Kommet", ind: "07:30", ud: null },
+            { fornavn: "Bo", institution: "Skovskolen", gruppe: "2.A", status: "Gået", ind: "08:00", ud: "13:45" }],
+    besked: { emne: "Juleklip <script>alert(1)<\/script>", afsender: "Pædagog A", tekst: "Husk at tage en saks med i morgen. <b>Tak!</b>" },
+    seneste: { afsender: "Pædagog B", emne: "Skovtur", resume: "Skovtur i morgen 9–13. Pak madpakke og drikkedunk.", tid: t(3) },
+    resume: { dato: d(0), tekst: "Ida har klippet julepynt og været på legepladsen i sneen. Bo har haft matematik med terninger.",
+              husk: "Tilmeld juleafslutning inden fredag", tilstede: "Ida kom kl. 07.30 og er der stadig.", opslag: 2, billeder: 5 },
+    aftaler: [{ dato: d(0), tid: "Hele dagen", navn: "Ida · Nissedag", medbring: "" },
+              { dato: d(1), tid: "09.00", navn: "Skovtur", medbring: "Madpakke og drikkedunk" },
+              { dato: d(2), tid: "Hele dagen", navn: "Svømning", medbring: "" },
+              { dato: d(4), tid: "Hele dagen", navn: "Lukkedag", medbring: "" }],
+    samtaler: [{ dato: d(5), tid: "14.00", navn: "Forældresamtale" }],
+    opslag: [{ titel: "Juleklip", tekst: "I dag har vi klippet julepynt og spist risengrød.", tid: t(2), afsender: "Pædagog A", gruppe: "Mariehønen", slags: "gruppe", billeder: 4 },
+             { titel: "Lukkedag 23/12", tekst: "Husk at institutionen er lukket.", tid: t(20), afsender: "Leder", gruppe: "Solsikken - alle", slags: "institution", billeder: 0 },
+             { titel: "Tilmelding til SFO", tekst: "Frist fredag.", tid: t(26), afsender: "Kommunen", gruppe: "Dagtilbud", slags: "andet", billeder: 0 }],
+    tider: { Ida: [0, 1, 2, 3, 4, 5, 6].map((i) => ({ dato: d(i), ind: i === 3 ? "" : "08:00", ud: i === 3 ? "" : "16:25", ferie: i === 3 })) },
+    ferie: [{ id: 1, barn: "Ida", titel: "Dagene op til jul", fra: d(9), til: d(11), frist: d(3), mangler: true, note: "Kære forældre <b>svar venligst</b>" },
+            { id: 2, barn: "Ida", titel: "Julen – lukkedage", fra: d(16), til: d(19), frist: d(-5), mangler: false, note: "" }],
+    lukket: [{ kode: "X", fra: d(5), til: d(5), titel: "Personaledag" }],
+    skole: { Bo: { skolemad: "Lasagne", opgaver: [{ titel: "Læs side 10–12", dato: d(1), fag: "Dansk", indhold: "" }],
+                   huskeliste: "Idrætstøj torsdag", ugeplan: "Mandag: idræt\nTirsdag: musik", ugeplan_naeste: "Mandag: tur til skoven" } },
+    uge: { dato: d(-1), tekst: "Bo har idræt torsdag og dansklektier til tirsdag.", husk: "Idrætstøj torsdag" },
+    indstillinger: { skygge: true, ai: true, kalender: "calendar.familie", resume: true, resume_tid: "15:30", ai_fejl: "",
+                     funktioner: ["beskeder", "opslag", "resume", "fremmoede", "afhentning", "ferie", "skole"] },
+  };
+  const el = document.querySelector("phome-aula-panel");
+  el.hass = { states: { "sensor.phome_aula": { state: "4", last_updated: nu.toISOString(), attributes: attr } },
+              callService: async (...a) => { console.log("kald", a); await new Promise((r) => setTimeout(r, 300)); } };
+</script>
+</body></html>

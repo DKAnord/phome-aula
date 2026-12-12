@@ -1,0 +1,414 @@
+# Hele integrationen i en rigtig (minimal) HA med falsk Aula, falsk AI, falske kalendere og falske telefoner. Kun opdigtede data.
+# Kør: H tests/test_koordinator.py
+import asyncio, json, pathlib, shutil, sys, tempfile, types
+if sys.platform == "win32":
+    for m in ("fcntl", "resource"):
+        mod = types.ModuleType(m); mod.__getattr__ = lambda n: (lambda *a, **k: (0, 0)); sys.modules[m] = mod
+from datetime import datetime, timedelta
+import homeassistant.util.dt as dtu
+from homeassistant import bootstrap, config_entries, core, loader
+from homeassistant.core import SupportsResponse
+
+REPO = pathlib.Path(__file__).parent.parent
+TZ = dtu.get_time_zone("Europe/Copenhagen")
+NU = [datetime(2026, 12, 14, 9, 0, tzinfo=TZ)]  # mandag
+dtu.now = lambda time_zone=None: NU[0]
+dtu.start_of_local_day = lambda d=None: NU[0].replace(hour=0, minute=0, second=0, microsecond=0)
+
+PROFILER = {"data": {"profiles": [{"institutionProfiles": [{"id": 900, "fullName": "Anne Test Jensen"}],
+                                   "children": [{"id": 11, "name": "Ida Test Jensen", "institutionProfile": {
+                                       "firstName": "Ida Test", "institutionName": "Solsikken", "metadata": "Mariehønen", "municipalityName": "Testby", "institutionCode": "T999"}}]}]}}
+FERIE = {"status": {"code": 0}, "data": [{"child": {"id": 11}, "vacationRegistrations": [
+    {"vacationRegistrationId": 7, "startDate": "2026-12-21", "endDate": "2026-12-23", "title": "Dagene op til jul", "noteToGuardian": "Hej<br>forældre",
+     "responseDeadline": "2026-12-18", "isMissingAnswer": True},
+    {"vacationRegistrationId": 8, "startDate": "2026-07-01", "endDate": "2026-07-20", "title": "Sommer", "isMissingAnswer": True}]}]}
+TIDER = {"status": {"code": 0}, "data": {"presenceWeekTemplates": [{"institutionProfile": {"id": 11}, "dayTemplates": [
+    {"byDate": "2026-12-14", "entryTime": "08:00:00", "exitTime": "16:25:00"}, {"byDate": "2026-12-15", "entryTime": None, "exitTime": None},
+    {"byDate": "2026-12-16", "isOnVacation": True}]}]}}
+LUKKET = {"status": {"code": 0}, "data": {"institutionClosedDays": [{"institutionCode": "T999", "closedDays": [
+    {"startDate": "2026-12-24", "endDate": "2026-12-24", "name": "Juleaften"}]}]}}
+SKOLE = {"ugeplan": "<p>Mandag: <b>idræt</b></p>", "ugeplan_next": "Not available",
+         "huskelisten": "Ida har ingen påmindelser.", "mu_opgaver_data": [{"titel": "Læs s. 10", "dato": "2026-12-15", "fag": ["Dansk"], "indhold": "x"}],
+         "skolemad_today": "Lasagne"}
+POSTER: list = []
+AI = {"besked": None, "resume": None, "fejl": False}
+KALD = {"ai": [], "notify": [], "opret": [], "api": []}
+KAL: dict[str, list] = {"calendar.familie": [], "calendar.ugeplan_ida": [], "calendar.samtaler_ida": [], "calendar.ugeplan_frida": []}
+
+
+async def falsk_api(call):
+    KALD["api"].append(call.data["uri"])
+    if "getProfilesByLogin" in call.data["uri"]:
+        return PROFILER
+    for m, svar in (("getVacationRegistrationsByChildren", FERIE), ("getPresenceTemplates", TIDER), ("getClosedDays", LUKKET)):
+        if m in call.data["uri"]:
+            return svar
+    if "presence." in call.data["uri"]:
+        return {"status": {"code": 10}, "data": None}
+    return {"data": {"posts": list(POSTER)}}
+
+
+SOEG: list = []
+
+
+async def falsk_find(hass, navn, kommune):
+    SOEG.append((navn, kommune))
+    return {"latitude": 55.4, "longitude": 10.4}
+
+
+async def falsk_ai(call):
+    KALD["ai"].append(call.data)
+    if AI["fejl"]:
+        raise RuntimeError("AI nede")
+    return {"data": AI["resume"] if call.data["task_name"] in ("Aula dagens resumé", "Aula ugens overblik") else AI["besked"]}
+
+
+async def get_events(call):
+    eids = call.data["entity_id"]
+    return {e: {"events": list(KAL.get(e, []))} for e in ([eids] if isinstance(eids, str) else eids)}
+
+
+async def create_event(call):
+    KALD["opret"].append(dict(call.data))
+    d = call.data
+    KAL[d["entity_id"]].append({"summary": d["summary"], "start": str(d.get("start_date") or d.get("start_date_time")).replace(" ", "T"),
+                                "description": d.get("description", "")})
+
+
+def post(i, titel, tekst, tid, gruppe="Mariehønen"):
+    return {"id": i, "title": titel, "content": {"html": tekst}, "timestamp": tid.astimezone(dtu.UTC).isoformat(),
+            "ownerProfile": {"fullName": "Pædagog A"}, "sharedWithGroups": [{"name": gruppe}], "attachments": []}
+
+
+async def ny_hass(med_aula=True):
+    cfg = pathlib.Path(tempfile.mkdtemp())
+    shutil.copytree(REPO / "custom_components", cfg / "custom_components")
+    hass = core.HomeAssistant(str(cfg))
+    hass.config_entries = config_entries.ConfigEntries(hass, {})
+    loader.async_setup(hass)
+    assert await bootstrap.async_load_base_functionality(hass)
+    await hass.config.async_set_time_zone("Europe/Copenhagen")
+    hass.config.language, hass.config.skip_pip = "da", True
+    hass.set_state(core.CoreState.running)
+    if med_aula:
+        hass.services.async_register("aula", "api_call", falsk_api, supports_response=SupportsResponse.ONLY)
+    hass.services.async_register("ai_task", "generate_data", falsk_ai, supports_response=SupportsResponse.ONLY)
+    hass.services.async_register("calendar", "get_events", get_events, supports_response=SupportsResponse.ONLY)
+    hass.services.async_register("calendar", "create_event", create_event)
+    for t in ("mobile_app_a", "mobile_app_b"):
+        hass.services.async_register("notify", t, lambda c, t=t: KALD["notify"].append((t, c.data["title"], c.data["message"], c.data.get("data"))))
+    hass.states.async_set("sensor.solsikken_ida", "Ikke kommet", {"institutionProfileId": 11, "checkInTime": None, "checkOutTime": None, "exitWith": None})
+    for k in KAL:
+        if k != "calendar.familie":
+            hass.states.async_set(k, "off")
+    hass.states.async_set("calendar.familie", "off")
+    hass.states.async_set("binary_sensor.aula_aulamessage", "on", {"subject": "Gammel", "sender": "Pædagog A", "text": "Fra i maj"})
+    hass.states.async_set("person.anne", "not_home", {"latitude": 55.0, "longitude": 10.0, "gps_accuracy": 20})
+    hass.states.async_set("person.gaest", "home", {"latitude": 56.0, "longitude": 10.0})  # vælges ikke – må ikke tælle
+    return hass
+
+
+async def flow(hass, **valg):
+    r = await hass.config_entries.flow.async_init("phome_aula", context={"source": "user"})
+    if r["type"] != "form":
+        return r
+    return await hass.config_entries.flow.async_configure(r["flow_id"], {"boern": ["11"], **valg})
+
+
+async def vent(hass):
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+
+async def ny_besked(hass, emne, afsender, tekst):
+    hass.states.async_set("binary_sensor.aula_aulamessage", "on", {"subject": emne, "sender": afsender, "text": tekst})
+    await vent(hass)
+
+
+def nulstil():
+    for v in KALD.values():
+        v.clear()
+
+
+async def main():
+    # --- opsætning: uden Aula / uden børn / med børn ---
+    h0 = await ny_hass(med_aula=False)
+    r = await flow(h0)
+    assert r["type"] == "abort" and r["reason"] == "aula_mangler", r
+    await h0.async_stop()
+
+    hass = await ny_hass()
+    r = await hass.config_entries.flow.async_init("phome_aula", context={"source": "user"})
+    assert r["type"] == "form" and r["description_placeholders"]["boern"] == "Ida Test Jensen"
+    sys.modules["custom_components.phome_aula.sted"].find = falsk_find  # intet netværk i testen
+    forslag = {str(k): (k.description or {}).get("suggested_value") for k in r["data_schema"].schema}
+    assert forslag["ignorer"] == "Anne Test Jensen", forslag  # forældrenes egne navne foreslås
+    fejl = await hass.config_entries.flow.async_configure(r["flow_id"], {"boern": []})
+    assert fejl["errors"] == {"boern": "mindst_et_barn"}, fejl
+    r = await hass.config_entries.flow.async_configure(fejl["flow_id"], {
+        "boern": ["11"], "notify": ["notify.mobile_app_a", "notify.mobile_app_b"], "kalender": "calendar.familie", "ai_task": "ai_task.test",
+        "ignorer": "Test Jensen", "afhentere": "anne, morfar", "personer": ["person.anne"],
+        "funktioner": ["beskeder", "opslag", "resume", "fremmoede", "afhentning", "ferie", "skole", "synk"], "skygge": False})
+    assert r["type"] == "form" and r["step_id"] == "steder" and r["description_placeholders"]["institutioner"] == "Solsikken", r
+    nål = {str(k): k.default() for k in r["data_schema"].schema}
+    assert nål == {"Solsikken": {"radius": 150, "latitude": 55.4, "longitude": 10.4}}, nål  # fundet i (falsk) OpenStreetMap
+    assert SOEG == [("Solsikken", "Testby")], SOEG  # kun institutionens navn og kommune sendes
+    r = await hass.config_entries.flow.async_configure(r["flow_id"], {"Solsikken": {"latitude": 55.4, "longitude": 10.4, "radius": 150}})
+    assert r["type"] == "create_entry", r
+    entry = hass.config_entries.async_entries("phome_aula")[0]
+    assert entry.data == {"voksne": [900]} and entry.options["boern"][0]["fornavn"] == "Ida" and entry.options["boern"][0]["gruppe"] == "Mariehønen"
+    await vent(hass)
+    a = entry.runtime_data
+    assert a.t["fp"] and not KALD["ai"], "den gamle besked ved installation må ikke behandles"
+    assert hass.states.get("sensor.phome_aula") is not None
+    r2 = await flow(hass)
+    assert r2["type"] == "abort" and r2["reason"] == "single_instance_allowed", r2
+
+    # --- ny besked → AI → kalender + telefoner ---
+    nulstil()
+    AI["besked"] = {"relevant": "ja", "haster": "ja", "resume": "Skovtur i morgen.", "handling": "Pak madpakke",
+                    "events_json": json.dumps([{"titel": "Skovtur", "dato": "2026-12-15", "start": "09:00", "slut": "13:00", "hele_dagen": False, "medbring": "Madpakke"},
+                                               {"titel": "Lucia-fødselsdag", "dato": "2026-12-16"}])}
+    await ny_besked(hass, "Tur", "Pædagog A", "Vi skal i <b>skoven</b> i morgen")
+    assert len(KALD["ai"]) == 1 and "Ida (Solsikken i gruppen \"Mariehønen\")" in KALD["ai"][0]["instructions"]
+    assert "skoven i morgen" in KALD["ai"][0]["instructions"] and "<b>" not in KALD["ai"][0]["instructions"]
+    assert [o["summary"] for o in KALD["opret"]] == ["Ida · Skovtur"], KALD["opret"]  # fødselsdag filtreret
+    assert KALD["opret"][0]["start_date_time"] == "2026-12-15 09:00:00" and "Medbring: Madpakke" in KALD["opret"][0]["description"]
+    assert [n[0] for n in KALD["notify"]] == ["mobile_app_a", "mobile_app_b"]
+    t, m, d = KALD["notify"][0][1:]
+    assert t == "Aula · Pædagog A · HASTER" and m == "Skovtur i morgen. Pak madpakke I kalenderen: Skovtur." and d["priority"] == "high", (t, m, d)
+    assert a.t["seneste"]["resume"] == "Skovtur i morgen."
+
+    # samme besked igen (sensor genudsendt) → intet; egen afsender → intet; tom tekst → intet
+    nulstil()
+    hass.states.async_set("binary_sensor.aula_aulamessage", "off", {})
+    await vent(hass)
+    await ny_besked(hass, "Tur", "Pædagog A", "Vi skal i <b>skoven</b> i morgen")
+    await ny_besked(hass, "Svar", "Anne Test Jensen", "Tak")
+    await ny_besked(hass, "Tom", "Pædagog A", "")
+    assert not KALD["ai"] and not KALD["notify"], KALD
+
+    # ny besked med samme aftale → dublet oprettes ikke; irrelevant → ingen besked
+    AI["besked"] = AI["besked"] | {"relevant": "nej"}
+    await ny_besked(hass, "Tur2", "Pædagog B", "Husk turen")
+    assert len(KALD["ai"]) == 1 and not KALD["opret"] and not KALD["notify"], KALD
+
+    # AI-fejl → intet oprettet, kun en kort besked (som uden AI), intet nedbrud
+    AI["fejl"] = True
+    await ny_besked(hass, "X", "Pædagog B", "noget")
+    assert not KALD["opret"] and a.ai_fejl == "AI nede" and [n[2] for n in KALD["notify"]] == ["X: noget"] * 2, KALD["notify"]  # som uden AI
+    KALD["notify"].clear()
+    AI["fejl"] = False
+
+    # proev_besked: tolkning uden følger
+    nulstil()
+    AI["besked"] = AI["besked"] | {"relevant": "ja"}
+    svar = await hass.services.async_call("phome_aula", "proev_besked", {"tekst": "Tur i morgen"}, blocking=True, return_response=True)
+    assert svar["relevant"] and svar["events"][0]["titel"] == "Skovtur" and not KALD["opret"] and not KALD["notify"], svar
+
+    # --- opslag: første kørsel kun dagens; derefter kun nye; dagbog uden handling → ingen besked ---
+    nulstil()
+    a.t["foerste"], a.t["set_ids"] = True, []
+    POSTER[:] = [post(2, "Juleklip", "Vi klippede", NU[0] - timedelta(hours=1)), post(1, "Gammelt", "Fra i går", NU[0] - timedelta(days=1))]
+    AI["besked"] = {"relevant": "ja", "haster": "nej", "resume": "De klippede.", "handling": "", "events_json": "[]"}
+    r = await hass.services.async_call("phome_aula", "hent_opslag", {}, blocking=True, return_response=True)
+    assert r["nye"] == ["Juleklip"] and len(KALD["ai"]) == 1 and not KALD["notify"], (r, KALD)
+    assert "institutionProfileIds[]=900" in KALD["api"][0] and "institutionProfileIds[]=11" in KALD["api"][0]
+    POSTER.insert(0, post(3, "Frist", "Tilmeld jul", NU[0]))
+    AI["besked"] = AI["besked"] | {"handling": "Tilmeld inden fredag"}
+    nulstil()
+    r = await hass.services.async_call("phome_aula", "hent_opslag", {}, blocking=True, return_response=True)
+    assert r["nye"] == ["Frist"] and len(KALD["notify"]) == 2 and "(Mariehønen)" in KALD["notify"][0][1], (r, KALD["notify"])
+    assert hass.states.get("sensor.phome_aula").attributes["opslag"][0]["slags"] == "gruppe"
+
+    # --- kalendersynk: kun det manglende, ikke fødselsdage, ikke andre børns kalendere ---
+    nulstil()
+    KAL["calendar.ugeplan_ida"][:] = [{"summary": "Teater", "start": "2026-12-17", "end": "2026-12-18"},
+                                      {"summary": "Skovtur", "start": "2026-12-15T09:00:00+01:00", "end": "2026-12-15T13:00:00+01:00"},
+                                      {"summary": "Bos fødselsdag", "start": "2026-12-18", "end": "2026-12-19"}]
+    KAL["calendar.ugeplan_frida"][:] = [{"summary": "Fridas ting", "start": "2026-12-17", "end": "2026-12-18"}]
+    KAL["calendar.samtaler_ida"][:] = [{"summary": "Forældresamtale", "start": "2026-12-18T14:00:00+01:00", "end": "2026-12-18T14:30:00+01:00"}]
+    r = await hass.services.async_call("phome_aula", "synk_kalendere", {}, blocking=True, return_response=True)
+    assert r["nye"] == ["Ida · Teater", "Ida · Forældresamtale"], r
+    assert [o["summary"] for o in KALD["opret"]] == r["nye"]
+    r = await hass.services.async_call("phome_aula", "synk_kalendere", {}, blocking=True, return_response=True)
+    assert r["nye"] == [], r
+
+    # --- panelets data ---
+    await a.opdater()
+    s = hass.states.get("sensor.phome_aula")
+    assert s.state == "3" and [x["navn"] for x in s.attributes["aftaler"]] == ["Skovtur", "Teater", "Forældresamtale"], s.attributes["aftaler"]
+    assert s.attributes["aftaler"][0]["medbring"] == "Madpakke" and s.attributes["samtaler"][0]["tid"] == "14.00"
+    assert s.attributes["besked"]["emne"] == "X" and s.attributes["indstillinger"]["resume"] is True
+
+    # --- dagens resumé: venter, intet fremmøde, sender med opslag, kun én gang ---
+    nulstil()
+    POSTER[:] = []
+    AI["resume"] = {"resume": "Ida klippede julepynt.", "husk": "Tilmeld jul"}
+    NU[0] = datetime(2026, 12, 14, 15, 30, tzinfo=TZ)
+    await a._tik(NU[0])
+    assert not KALD["notify"] and not a.t["resume_dato"]  # intet opslag, intet fremmøde, før 17.30: vent
+    NU[0] = datetime(2026, 12, 14, 17, 30, tzinfo=TZ)
+    await a._tik(NU[0])
+    assert not KALD["notify"] and a.t["resume_dato"] == "2026-12-14"  # fri/syg: ikke flere forsøg i dag
+    a.t["resume_dato"] = ""
+    hass.states.async_set("sensor.solsikken_ida", "Kommet", {"institutionProfileId": 11, "checkInTime": "07:30", "checkOutTime": None, "exitWith": None})
+    POSTER[:] = [post(5, "Jul", "Vi klippede", NU[0] - timedelta(hours=2))]
+    NU[0] = datetime(2026, 12, 14, 15, 40, tzinfo=TZ)
+    await a._tik(NU[0])
+    dag = [n for n in KALD["notify"] if "dag ·" in n[1]]  # (kl. 15.40 hentes også opslag – det nye opslag giver sin egen besked)
+    assert [n[1] for n in dag] == ["Idas dag · mandag"] * 2 and dag[0][2] == "Husk: Tilmeld jul · Ida klippede julepynt.", KALD["notify"]
+    assert "Ida kom kl. 07.30" in a.t["resume"]["tilstede"] and a.t["resume"]["opslag"] == 1
+    nulstil()
+    NU[0] = datetime(2026, 12, 14, 15, 50, tzinfo=TZ)
+    await a._tik(NU[0])
+    assert not [n for n in KALD["notify"] if "dag ·" in n[1]]
+    NU[0] = datetime(2026, 12, 19, 15, 50, tzinfo=TZ)  # lørdag: intet resumé
+    await a._tik(NU[0])
+    assert not [n for n in KALD["notify"] if "dag ·" in n[1]]
+
+    # --- afhentning ---
+    nulstil()
+    NU[0] = datetime(2026, 12, 15, 15, 0, tzinfo=TZ)
+    hass.states.async_set("sensor.solsikken_ida", "Gået", {"institutionProfileId": 11, "checkInTime": "07:30", "checkOutTime": "15:00", "exitWith": "Nabo Karl"})
+    await vent(hass)
+    titler = [n[1] for n in KALD["notify"]]
+    assert titler.count("⚠️ Ida er hentet af en anden") == 2 and titler.count("⚠️ Ida er stemplet ud") == 2, titler
+    assert KALD["notify"][0][3]["priority"] == "high" and KALD["notify"][0][3]["tag"] == "aula_afhentning_11"
+    nulstil()
+    hass.states.async_set("sensor.solsikken_ida", "Kommet", {"institutionProfileId": 11, "checkInTime": "07:30", "checkOutTime": None, "exitWith": None})
+    hass.states.async_set("person.anne", "not_home", {"latitude": 55.4005, "longitude": 10.4, "gps_accuracy": 10})  # Anne ankommer (ca. 55 m væk)
+    await vent(hass)
+    hass.states.async_set("person.anne", "not_home", {"latitude": 55.0, "longitude": 10.0, "gps_accuracy": 10})
+    NU[0] = datetime(2026, 12, 15, 15, 20, tzinfo=TZ)
+    hass.states.async_set("sensor.solsikken_ida", "Gået", {"institutionProfileId": 11, "checkInTime": "07:30", "checkOutTime": "15:20", "exitWith": "Anne Test Jensen"})
+    await vent(hass)
+    assert not KALD["notify"], KALD["notify"]  # tilladt afhenter, og Anne var ved institutionen for 20 min siden
+
+    # review: Aula falder ud og kommer igen → ingen falske afhentningsalarmer
+    nulstil()
+    hass.states.async_set("sensor.solsikken_ida", "unavailable", {"institutionProfileId": 11})
+    await vent(hass)
+    hass.states.async_set("sensor.solsikken_ida", "Gået", {"institutionProfileId": 11, "checkInTime": "07:30", "checkOutTime": "15:20", "exitWith": "Nabo Karl"})
+    await vent(hass)
+    assert not KALD["notify"], KALD["notify"]
+
+    # review: AI nede → direkte besked kommer stadig som kort besked
+    AI["fejl"] = True
+    await ny_besked(hass, "Syg", "Pædagog E", "Ida har feber")
+    assert [n[1:3] for n in KALD["notify"]][:1] == [("Aula · Pædagog E", "Syg: Ida har feber")], KALD["notify"]
+    AI["fejl"] = False
+
+    # review: to samtidige hentninger behandler hvert opslag én gang
+    nulstil()
+    AI["besked"] = {"relevant": "ja", "haster": "ja", "resume": "Hent tidligt.", "handling": "", "events_json": "[]"}
+    POSTER.insert(0, post(7, "Tidlig lukning", "Vi lukker kl. 14", NU[0]))
+    await asyncio.gather(a.hent_opslag(), a.hent_opslag())
+    assert len(KALD["ai"]) == 1 and len(KALD["notify"]) == 2, (KALD["ai"], KALD["notify"])
+
+    # review: to resuméer på samme tid → ét
+    nulstil()
+    a.t["resume_dato"] = ""
+    NU[0] = datetime(2026, 12, 15, 16, 0, tzinfo=TZ)
+    POSTER.insert(0, post(8, "Dagbog", "Vi legede", NU[0] - timedelta(hours=1)))
+    a.t["set_ids"].append("8")
+    await asyncio.gather(a.dagens_resume(), a.dagens_resume())
+    assert len([n for n in KALD["notify"] if "dag ·" in n[1]]) == 2, KALD["notify"]  # én besked × to telefoner
+
+    # --- skyggetilstand: intet sendes, intet oprettes ---
+    hass.config_entries.async_update_entry(entry, options=entry.options | {"skygge": True})
+    await vent(hass)
+    a = entry.runtime_data
+    nulstil()
+    AI["besked"] = {"relevant": "ja", "haster": "nej", "resume": "Lukket fredag.", "handling": "",
+                    "events_json": json.dumps([{"titel": "Lukkedag", "dato": "2026-12-18", "hele_dagen": True}])}
+    await ny_besked(hass, "Lukket", "Pædagog C", "Lukket fredag")
+    assert len(KALD["ai"]) == 1 and not KALD["opret"] and not KALD["notify"] and a.t["seneste"]["resume"] == "Lukket fredag."
+
+    # --- fremmøde, ferie og lukkedage (kun GET) ---
+    hass.config_entries.async_update_entry(entry, options=entry.options | {"skygge": False})
+    await vent(hass)
+    a = entry.runtime_data
+    nulstil()
+    from homeassistant.helpers import entity_registry as er
+    hass.states.async_remove("sensor.solsikken_ida")
+    eid = er.async_get(hass).async_get_or_create("sensor", "aula", "aula11", suggested_object_id="skolen_ida").entity_id
+    hass.states.async_set(eid, "n/a", SKOLE)  # skolebarn: ingen komme/gå → ingen institutionProfileId
+    assert a.barn_sensor(11) == eid == "sensor.skolen_ida", eid  # fundet via unik id 'aula11'
+    await a.hent_fremmoede()
+    assert all("api_call" not in u and "post" not in u.lower() for u in KALD["api"])  # kun læsekald
+    at = hass.states.get("sensor.phome_aula").attributes
+    assert at["tider"]["Ida"][:2] == [{"dato": "2026-12-14", "ind": "08:00", "ud": "16:25", "ferie": False},
+                                      {"dato": "2026-12-15", "ind": "", "ud": "", "ferie": False}], at["tider"]
+    assert [f["titel"] for f in at["ferie"]] == ["Dagene op til jul"] and at["ferie"][0]["barn"] == "Ida"  # sommer er slut
+    assert at["ferie"][0]["note"] == "Hej forældre"
+    assert at["lukket"] == [{"kode": "T999", "fra": "2026-12-24", "til": "2026-12-24", "titel": "Juleaften"}], at["lukket"]
+    await a.ferie_paamindelser()
+    assert len(KALD["notify"]) == 2 and "Dagene op til jul" in KALD["notify"][0][1] and "18.12" in KALD["notify"][0][2], KALD["notify"]
+    await a.ferie_paamindelser()
+    assert len(KALD["notify"]) == 2  # kun én gang (to telefoner) …
+    NU[0] = NU[0] + timedelta(days=2)  # … og igen, når fristen er tæt på (16/12, frist 18/12)
+    await a.ferie_paamindelser()
+    assert len(KALD["notify"]) == 4 and "Husk at svare" in KALD["notify"][3][1]
+    NU[0] = NU[0] - timedelta(days=2)
+    # Aula svarer ikke (fx udløbet login) efter genstart: ingen gentagne påmindelser, hukommelsen bevares
+    mindet = dict(a.t["ferie_mindet"])
+    a.v["ferie"], a.v["ferie_hentet"] = [], False
+    gl, FERIE["status"]["code"] = FERIE["status"]["code"], 10
+    await a.hent_fremmoede()
+    await a.ferie_paamindelser()
+    assert a.t["ferie_mindet"] == mindet and len(KALD["notify"]) == 4, a.t["ferie_mindet"]
+    FERIE["status"]["code"] = gl
+    await a.hent_fremmoede()
+
+    # --- skole: ugeplan, opgaver, skolemad + ugens overblik ---
+    sk = hass.states.get("sensor.phome_aula").attributes["skole"]
+    assert sk == {"Ida": {"ugeplan": "Mandag: idræt", "opgaver": [{"titel": "Læs s. 10", "dato": "2026-12-15", "fag": "Dansk", "indhold": "x"}],
+                          "skolemad": "Lasagne"}}, sk
+    nulstil()
+    AI["resume"] = {"resume": "Idræt mandag.", "husk": "Idrætstøj mandag"}
+    r = await a.ugens_overblik(tvang=True)
+    assert r["tekst"] == "Idræt mandag." and KALD["notify"][0][1] == "Ugen for Ida", (r, KALD["notify"])
+    assert "Mandag: idræt" in KALD["ai"][0]["instructions"]
+
+    # --- funktioner slået fra: intet sker ---
+    hass.config_entries.async_update_entry(entry, options=entry.options | {"funktioner": ["beskeder"]})
+    await vent(hass)
+    a = entry.runtime_data
+    nulstil()
+    await a.hent_fremmoede()
+    await a.ferie_paamindelser()
+    at = hass.states.get("sensor.phome_aula").attributes
+    assert not KALD["api"] and not KALD["notify"] and at["ferie"] == [] and at["skole"] == {} and at["tider"] == {}, KALD
+    hass.states.async_set(eid, "Gået", SKOLE | {"exitWith": "Ukendt Person"})
+    await vent(hass)
+    assert not KALD["notify"]  # afhentningsvagten er slået fra
+    hass.config_entries.async_update_entry(entry, options=entry.options | {"funktioner": ["beskeder", "opslag", "resume", "fremmoede",
+                                                                                          "afhentning", "ferie", "skole", "synk"]})
+    await vent(hass)
+    a = entry.runtime_data
+
+    # --- uden AI: kort besked, ingen aftaler, opslag sendes ikke ---
+    hass.config_entries.async_update_entry(entry, options={k: v for k, v in entry.options.items() if k != "ai_task"} | {"skygge": False})
+    await vent(hass)
+    a = entry.runtime_data
+    nulstil()
+    await ny_besked(hass, "Husk", "Pædagog D", "Husk <i>hue</i> og vanter")
+    assert not KALD["ai"] and not KALD["opret"] and KALD["notify"][0][1:3] == ("Aula · Pædagog D", "Husk: Husk hue og vanter"), KALD["notify"]
+    nulstil()
+    POSTER.insert(0, post(6, "Nyt", "Tekst", NU[0]))
+    await a.hent_opslag()
+    assert not KALD["notify"] and not KALD["ai"]
+    assert hass.states.get("sensor.phome_aula").attributes["indstillinger"]["resume"] is False
+
+    # --- genindlæs + fjern: panelet og tjenester fejler pænt ---
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    try:
+        await hass.services.async_call("phome_aula", "dagens_resume", {}, blocking=True, return_response=True)
+        raise AssertionError("skulle fejle")
+    except Exception as e:  # noqa: BLE001
+        assert type(e).__name__ == "ServiceValidationError", e
+    await hass.async_stop()
+    print("test_koordinator: ok")
+
+
+asyncio.run(main())

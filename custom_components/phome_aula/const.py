@@ -1,0 +1,33 @@
+"""Faste værdier for PHome Aula (ingen HA-import, så testene kan læse dem direkte)."""
+
+DOMAIN = "phome_aula"
+AULA = "aula"  # integrationen, vi bygger oven på (beskeder, børn, kalendere, aula.api_call)
+BESKED_SENSOR = "binary_sensor.aula_aulamessage"  # Aula-integrationens ene beskedsensor (seneste ulæste besked)
+
+# Opsætningens felter
+CONF_BOERN = "boern"  # [{id, navn, fornavn, institution, gruppe}] – fundet via Aula (profiles.getProfilesByLogin)
+CONF_VOKSNE = "voksne"  # forældrenes institutionsprofil-id'er (opslag hentes med dem)
+CONF_KALENDER = "kalender"  # valgfri: kalender, aftaler skrives i (fx familiens)
+CONF_NOTIFY = "notify"  # telefoner (notify-tjenester), der får beskeder
+CONF_AI = "ai_task"  # valgfri: AI-entitet, der læser beskeder og opslag. Uden: kun korte beskeder, ingen aftaler fra tekst
+CONF_IGNORER = "ignorer"  # afsendere (delstreng, fx eget efternavn), hvis beskeder ikke behandles
+CONF_AFHENTERE = "afhentere"  # valgfri: navne, der må hente (delstreng, komma)
+CONF_STEDER = "steder"  # institution → {latitude, longitude, radius}: findes selv i OpenStreetMap og bekræftes på et kort
+CONF_PERSONER = "personer"  # valgfri: hvem der henter – tom = alle personer i Home Assistant
+CONF_RESUME_TID = "resume_tid"
+CONF_FUNKTIONER = "funktioner"  # de funktioner, familien vil have (resten er slået fra)
+# beskeder: AI læser nye beskeder · opslag: vigtige opslag · resume: dagens resumé · fremmoede: komme/gå og planlagte tider
+# afhentning: afhentningsvagt · ferie: ferieanmodninger og lukkedage · skole: ugeplan, lektier, huskeliste, skolemad + ugens overblik
+# synk: kopiér Aula-kalendrene (standard fra – CalDAV-kalendere kan ikke slettes i fra HA) · foedselsdage: fødselsdage i kalenderen
+FUNKTIONER = ("beskeder", "opslag", "resume", "fremmoede", "afhentning", "ferie", "skole", "synk", "foedselsdage")
+STANDARD_FUNKTIONER = [f for f in FUNKTIONER if f != "synk"]
+CONF_SKYGGE = "skygge"  # True: læser og viser alt, men sender ingen beskeder og skriver intet i kalenderen
+
+STANDARD_RESUME_TID = "15:30:00"
+RESUME_SENEST = (17, 30)  # herefter sendes resuméet, også uden opslag
+RESUME_SLUT = 19  # ingen resumé efter kl. 19
+OPSLAG_FRA, OPSLAG_TIL = 6, 20  # opslag hentes hvert 20. minut i dette tidsrum
+VED_MINUTTER = 45  # en voksen skal have været ved institutionen inden for så mange minutter før barnet stemples ud
+UGE_OVERBLIK = (6, 18)  # søndag kl. 18: ugens overblik (skole)
+FERIE_VARSEL_DAGE = 2  # påmindelse igen så mange dage før svarfristen
+GAAET = "Gået"  # Aula-integrationens tilstand, når barnet er hentet

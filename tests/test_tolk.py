@@ -1,0 +1,121 @@
+# Ren logik (ingen HA). Kør: H tests/test_tolk.py
+import json, pathlib, sys
+from datetime import date, datetime
+
+sys.path.insert(0, str(pathlib.Path(__file__).parent.parent / "custom_components" / "phome_aula"))
+import tolk  # noqa: E402
+
+B1 = [{"id": 11, "navn": "Ida Test Jensen", "fornavn": "Ida", "institution": "Solsikken", "gruppe": "Mariehønen"}]
+B2 = B1 + [{"id": 12, "navn": "Bo Test Jensen", "fornavn": "Bo", "institution": "Skovskolen", "gruppe": "2.A"}]
+D = date(2026, 12, 14)
+
+assert tolk.ren("Hej<br />med <b>dig</b>\n\n !") == "Hej med dig !"
+assert tolk.egen("Anne Test Jensen", ["Test Jensen"]) and not tolk.egen("Pædagog Ole", ["Test Jensen", " "])
+assert tolk.navne(" a, ,b ") == ["a", "b"]
+assert tolk.titel("Ida", "Skovtur") == "Ida · Skovtur" and tolk.titel("Ida", "Ida skal til tandlæge") == "Ida skal til tandlæge"
+
+# AI-events: gyldige, ugyldige, fødselsdage, tid, barn
+raa = json.dumps([
+    {"titel": "Skovtur", "dato": "2026-12-15", "start": "09:00", "slut": "13:00", "hele_dagen": False, "medbring": "Madpakke"},
+    {"titel": "Lukkedag", "dato": "2026-12-23", "start": "", "hele_dagen": True},
+    {"titel": "Gammel", "dato": "2026-12-01"}, {"titel": "Langt ude", "dato": "2027-06-01"},
+    {"titel": "Ugyldig", "dato": "15/12"}, {"dato": "2026-12-16"}, "tekst",
+    {"titel": "Emmas fødselsdag", "dato": "2026-12-17"}, {"titel": "Kl. forkert", "dato": "2026-12-18", "start": "ni", "hele_dagen": False},
+])
+e = tolk.events(raa, B1, D, uden_foedselsdage=True)
+assert [x["titel"] for x in e] == ["Skovtur", "Lukkedag", "Kl. forkert"], e
+assert e[0] | {} == {"titel": "Skovtur", "dato": "2026-12-15", "start": "09:00", "slut": "13:00", "hele_dagen": False, "medbring": "Madpakke", "barn": "Ida"}
+assert e[2]["hele_dagen"] and e[2]["start"] == ""  # ugyldigt klokkeslæt → hele dagen
+assert "Emmas fødselsdag" in [x["titel"] for x in tolk.events(raa, B1, D, uden_foedselsdage=False)]
+assert tolk.events("ikke json", B1, D, True) == [] and tolk.events(None, B1, D, True) == [] and tolk.events('{"a":1}', B1, D, True) == []
+assert len(tolk.events(json.dumps([{"titel": f"T{i}", "dato": "2026-12-15"} for i in range(9)]), B1, D, True)) == 4
+to = tolk.events(json.dumps([{"titel": "Bad", "dato": "2026-12-15", "barn": "bo"}, {"titel": "Fælles", "dato": "2026-12-15"}]), B2, D, True)
+assert [x["barn"] for x in to] == ["Bo", ""]
+
+# kalenderdata
+k = tolk.kalender_data(e[0], tolk.beskrivelse(e[0], "Tur i skoven"))
+assert k == {"summary": "Ida · Skovtur", "description": "Medbring: Madpakke. Fra Aula (auto) - Tur i skoven",
+             "start_date_time": "2026-12-15 09:00:00", "end_date_time": "2026-12-15 13:00:00"}, k
+assert tolk.kalender_data(e[1], "x") | {} == {"summary": "Ida · Lukkedag", "description": "x", "start_date": "2026-12-23", "end_date": "2026-12-24"}
+uden_slut = dict(e[0], slut="")
+assert tolk.kalender_data(uden_slut, "x")["end_date_time"] == "2026-12-15 10:00:00"
+assert tolk.kalender_data(dict(e[0], slut="08:00"), "x")["end_date_time"] == "2026-12-15 10:00:00"  # slut før start → 1 time
+assert tolk.kalender_data(to[1], "x")["summary"] == "Fælles"
+assert tolk.medbring("Medbring: Madpakke. Fra Aula (auto) - x") == "Madpakke" and tolk.medbring("Fra Aula") == ""
+
+# synk
+fam = [{"summary": "Ida · Juleklip", "start": "2026-12-16T09:00:00+01:00"}]
+aula = {"calendar.ugeplan_ida": [{"summary": "Juleklip", "start": "2026-12-16T09:00:00+01:00", "end": "2026-12-16T10:00:00+01:00"},
+                                 {"summary": "Teater", "start": "2026-12-17", "end": "2026-12-18", "location": "Hallen"},
+                                 {"summary": "Teater", "start": "2026-12-17", "end": "2026-12-18"}],
+        "calendar.fodselsdage_ida": [{"summary": "Emma 5 år", "start": "2026-12-18", "end": "2026-12-19"}],
+        "calendar.skoleskema_ida": [{"summary": f"Time {i}", "start": "2026-12-15T08:00:00+01:00", "end": "2026-12-15T09:00:00+01:00"} for i in range(13)]}
+barn_for = {k: "Ida" for k in aula}
+n = tolk.synk_nye(aula, barn_for, fam, uden_foedselsdage=True)
+assert [x["summary"] for x in n] == ["Ida · Teater"], n  # dublet, dublet i samme kørsel, fødselsdage og stort skema væk
+assert tolk.synk_data(n[0]) == {"summary": "Ida · Teater", "description": "Fra Aula (auto)", "location": "Hallen", "start_date": "2026-12-17", "end_date": "2026-12-18"}
+assert "Ida · Emma 5 år" in [x["summary"] for x in tolk.synk_nye(aula, barn_for, fam, uden_foedselsdage=False)]
+
+# aftaler til panelet
+af = tolk.aftaler([{"summary": "Ida · Skovtur", "start": "2026-12-15T09:00:00+01:00", "description": "Medbring: Madpakke. Fra Aula (auto) - x"},
+                   {"summary": "Tandlæge Mor", "start": "2026-12-15"}, {"summary": "Ida 🎂", "start": "2026-12-16"},
+                   {"summary": "Ida · Lukkedag", "start": "2026-12-14"}], ["Ida"])
+assert af == [{"dato": "2026-12-14", "tid": "Hele dagen", "navn": "Lukkedag", "medbring": ""},
+              {"dato": "2026-12-15", "tid": "09.00", "navn": "Skovtur", "medbring": "Madpakke"}], af
+
+# opslag
+svar = {"data": {"posts": [
+    {"id": 2, "title": "Juleklip", "content": {"html": "<p>Vi klippede</p>"}, "timestamp": "2026-12-14T12:00:00+00:00",
+     "ownerProfile": {"fullName": "Pædagog A"}, "sharedWithGroups": [{"name": "Mariehønen"}], "attachments": [1, 2]},
+    {"id": 1, "title": "Frist", "content": {"html": "Husk tilmelding"}, "timestamp": "2026-12-13T08:00:00+00:00",
+     "ownerProfile": {"fullName": "Kommunen"}, "sharedWithGroups": [{"name": "Dagtilbud - alle forældre"}]},
+    {"id": 3, "title": "Alle", "content": {"html": "Lukket"}, "timestamp": "2026-12-14T07:00:00+00:00", "sharedWithGroups": [{"name": "Solsikken - alle"}]},
+    {"title": "uden id"}, {"id": 4, "timestamp": "forkert"}]}}
+p = tolk.opslag(svar, B1, lambda s: datetime.fromisoformat(s))
+assert [(x["id"], x["slags"], x["billeder"]) for x in p] == [("2", "gruppe", 2), ("1", "andet", 0), ("3", "institution", 0)], p
+assert p[0]["tekst"] == "Vi klippede" and tolk.opslag(None, B1, str) == [] and tolk.opslag({"data": None}, B1, str) == []
+assert [x["id"] for x in tolk.nye_opslag(p, [], True, D)] == ["3", "2"]  # første kørsel: kun dagens, ældste først
+assert [x["id"] for x in tolk.nye_opslag(p, ["2"], False, D)] == ["3", "1"]
+assert tolk.husk_ids(["9", "2"], p) == ["9", "2", "1", "3"] and len(tolk.husk_ids([str(i) for i in range(50)], p)) == 40
+
+# fremmøde, afhentning
+assert tolk.tilstede("Ida", "Gået", "07:30", "15:10") == "Ida kom kl. 07.30 og blev hentet kl. 15.10."
+assert tolk.tilstede("Ida", "Kommet", "07:30", None).startswith("Ida kom kl. 07.30 og er")
+assert "kendes ikke" in tolk.tilstede("Ida", "Ikke kommet", None, None)
+assert tolk.fremmed_afhenter("Morfar Hans", ["anne", "peter"]) and not tolk.fremmed_afhenter("Anne Jensen", ["anne"])
+assert not tolk.fremmed_afhenter(None, ["anne"]) and not tolk.fremmed_afhenter("Hans", [])
+
+# profiler (syntetisk svar i samme form som Aula)
+pr = {"data": {"profiles": [{"institutionProfiles": [{"id": 900, "fullName": "Anne Test Jensen"}],
+                             "children": [{"id": 11, "name": "Ida Test Jensen",
+                                           "institutionProfile": {"firstName": "Ida Test", "institutionName": "Solsikken", "metadata": "Mariehønen"}},
+                                          {"name": "uden id"}]},
+                            {"institutionProfiles": [{"id": 901, "fullName": "Anne Test Jensen"}],
+                             "children": [{"id": 11, "name": "Ida Test Jensen", "institutionProfile": {"firstName": "Ida Test", "institutionName": "Solsikken", "metadata": "Mariehønen"}}]}]}}
+assert tolk.profiler(pr) == ([B1[0] | {"kommune": "", "kode": ""}], [900, 901], ["Anne Test Jensen"]), tolk.profiler(pr)
+
+# institutionens placering (OpenStreetMap)
+import sted  # noqa: E402
+assert 1100 < sted.afstand(55.0, 10.0, 55.01, 10.0) < 1125
+assert sted.soegninger("Solsikken Børnehave", "Testby") == ["Solsikken Børnehave, Testby", "Solsikken, Testby", "Solsikken Børnehave"]
+assert sted.soegninger("Skolen", "") == ["Skolen"]
+assert sted.vaelg([{"lat": "1", "lon": "2", "type": "house"}, {"lat": "55.4", "lon": "10.4", "type": "kindergarten"}]) == {"latitude": 55.4, "longitude": 10.4}
+assert sted.vaelg([{"lat": "1", "lon": "2", "type": "house"}]) == {"latitude": 1.0, "longitude": 2.0}
+fjern, naer = {"lat": "57.0", "lon": "10.0", "type": "kindergarten"}, {"lat": "55.41", "lon": "10.4", "type": "kindergarten"}
+assert sted.vaelg([fjern, naer], (55.4, 10.4)) == {"latitude": 55.41, "longitude": 10.4}  # samme navn flere steder: nærmest hjemmet
+# lukkedage: ukendt form tåles, Aula-fejlkode giver intet
+from datetime import date as _d  # noqa: E402
+assert tolk.lukkedage({"status": {"code": 10}, "data": None}, _d(2026, 12, 1)) == []
+assert tolk.lukkedage({"data": [{"date": "2026-12-24", "title": "Jul"}, {"date": "2026-01-01"}]}, _d(2026, 12, 1)) == \
+    [{"kode": "", "fra": "2026-12-24", "til": "2026-12-24", "titel": "Jul"}]
+assert tolk.ferie_paamind({"mangler": False, "frist": ""}, [], _d(2026, 12, 1), 2) is None
+assert tolk.ferie_paamind({"mangler": True, "frist": "2026-11-30"}, [], _d(2026, 12, 1), 2) is None  # fristen er overskredet
+assert tolk.skole({"ugeplan": "Not available", "huskelisten": "Ida har ingen påmindelser."}, _d(2026, 12, 1)) == {}
+assert sted.vaelg([]) is None and sted.vaelg({"error": 1}) is None and sted.vaelg([{"lat": "x", "lon": "y"}]) is None
+assert tolk.profiler({}) == ([], [], [])
+# review 12/12: klokkeslæt fra AI'en, standard for hele_dagen, i går
+kl = tolk.events(json.dumps([{"titel": "A", "dato": "2026-12-15", "start": "8:00", "slut": "12:60"},
+                             {"titel": "B", "dato": "2026-12-15", "start": "08:00:00"}, {"titel": "C", "dato": "2026-12-13"}]), B1, D, True)
+assert [(x["titel"], x["start"], x["slut"], x["hele_dagen"]) for x in kl] == [("A", "08:00", "", False), ("B", "08:00", "", False)], kl
+assert tolk.kalender_data(kl[0], "x")["end_date_time"] == "2026-12-15 09:00:00"
+print("test_tolk: ok")

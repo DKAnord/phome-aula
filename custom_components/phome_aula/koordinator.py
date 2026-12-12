@@ -1,0 +1,530 @@
+"""Kernen: lytter på Aula-integrationen, lader AI'en læse beskeder/opslag, skriver aftaler, sender beskeder og samler panelets data."""
+from __future__ import annotations
+
+import asyncio
+import logging
+
+import voluptuous as vol
+from datetime import datetime, timedelta
+from typing import Any, Callable
+
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import Event, HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.event import async_call_later, async_track_state_change_event, async_track_time_change
+from homeassistant.helpers.storage import Store
+from homeassistant.util import dt as dt_util, slugify
+
+from . import prompt, sted, tolk
+from .const import (
+    AULA, BESKED_SENSOR, CONF_AFHENTERE, CONF_AI, CONF_BOERN, CONF_FUNKTIONER, CONF_IGNORER, CONF_KALENDER, CONF_NOTIFY, CONF_PERSONER,
+    CONF_RESUME_TID, CONF_SKYGGE, CONF_STEDER, CONF_VOKSNE, DOMAIN, FERIE_VARSEL_DAGE, GAAET, OPSLAG_FRA, OPSLAG_TIL, RESUME_SENEST,
+    RESUME_SLUT, STANDARD_FUNKTIONER, STANDARD_RESUME_TID, UGE_OVERBLIK, VED_MINUTTER,
+)
+
+_LOGGER = logging.getLogger(__name__)
+AI_TID = 120
+
+
+def date_dk(iso: str) -> str:
+    """'2026-12-21' → '21.12'."""
+    return f"{iso[8:10]}.{iso[5:7]}" if len(iso) >= 10 else iso
+
+
+class Aula:
+    def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
+        self.hass = hass
+        self.entry = entry
+        self._store: Store[dict] = Store(hass, 1, f"{DOMAIN}.tilstand")
+        self.t: dict[str, Any] = {}
+        self.v: dict[str, Any] = {"aftaler": [], "samtaler": [], "opslag": [], "tider": {}, "ferie": [], "lukket": []}  # panelets data (genberegnes)
+        self.lyttere: list[Callable[[], None]] = []
+        self._laas = asyncio.Lock()  # én besked ad gangen
+        self._opslag_laas = asyncio.Lock()
+        self._resume_laas = asyncio.Lock()
+        self._uge_laas = asyncio.Lock()
+        self._boern_lytter = False
+        self.stoppet = False  # sat ved unload: en kørsel, der stadig er i gang, må ikke sende eller gemme mere
+        self.ai_fejl = ""
+
+    # ---------- opsætning ----------
+    @property
+    def o(self) -> dict:
+        return self.entry.data | self.entry.options
+
+    @property
+    def boern(self) -> list[dict]:
+        return self.o[CONF_BOERN]
+
+    @property
+    def skygge(self) -> bool:
+        return bool(self.o.get(CONF_SKYGGE, True))
+
+    @property
+    def ai(self) -> str | None:
+        return self.o.get(CONF_AI) or None
+
+    def har(self, funktion: str) -> bool:
+        """Er funktionen slået til (opsætningens 'Funktioner')?"""
+        return funktion in self.o.get(CONF_FUNKTIONER, STANDARD_FUNKTIONER)
+
+    @property
+    def uden_foedselsdage(self) -> bool:
+        return not self.har("foedselsdage")
+
+    async def start(self) -> None:
+        gemt = await self._store.async_load()
+        self.t = {"fp": "", "set_ids": [], "foerste": True, "resume_dato": "", "resume": {}, "seneste": {}, "ved": {},
+                  "ferie_mindet": {}, "uge_dato": "", "uge": {}} | (gemt or {})
+        if gemt is None:  # ny installation: den besked, der står nu, er gammel – den behandles ikke
+            self.t["fp"] = self._fp() or ""
+            await self._gem()
+        lyt = self.entry.async_on_unload
+        lyt(async_track_state_change_event(self.hass, [BESKED_SENSOR], self._besked_aendret))
+        lyt(async_track_time_change(self.hass, self._tik, second=0))
+        self._lyt_boern()
+        if self.har("afhentning") and self.o.get(CONF_STEDER) and self.personer():
+            lyt(async_track_state_change_event(self.hass, self.personer(), self._person_aendret))
+        lyt(async_call_later(self.hass, 90, self._efter_start))  # Aula-integrationen skal nå at hente først
+
+    def _lyt_boern(self) -> None:
+        """Afhentningsvagten – også hvis Aulas børnesensorer først dukker op efter start."""
+        sensorer = [s for b in self.boern if (s := self.barn_sensor(b["id"]))]
+        if sensorer and not self._boern_lytter:
+            self.entry.async_on_unload(async_track_state_change_event(self.hass, sensorer, self._barn_aendret))
+            self._boern_lytter = True
+
+    async def _efter_start(self, _now=None) -> None:
+        self._lyt_boern()
+        if self.har("opslag") or self.har("resume"):
+            await self.hent_opslag()
+        await self.opdater()
+        await self.hent_fremmoede()
+
+    async def _gem(self) -> None:
+        if self.stoppet:
+            return
+        await self._store.async_save(self.t)
+        self.meld()
+
+    @callback
+    def meld(self) -> None:
+        for f in self.lyttere:
+            f()
+
+    # ---------- Aula-entiteter ----------
+    def barn_sensor(self, barn_id: int) -> str | None:
+        """Aula-integrationens sensor for barnet: unik id 'aula<barn-id>' – ellers attributten institutionProfileId
+        (den findes kun, når institutionen bruger komme/gå)."""
+        if eid := er.async_get(self.hass).async_get_entity_id("sensor", AULA, f"aula{barn_id}"):
+            return eid
+        return next((s.entity_id for s in self.hass.states.async_all("sensor")
+                     if s.attributes.get("institutionProfileId") == barn_id), None)
+
+    def aula_kalendere(self, slags: tuple[str, ...] = ("skoleskema", "ugeplan", "samtaler", "fodselsdage")) -> dict[str, str]:
+        """Aula-kalendre (slags_<fornavn>…) → barnets fornavn. Deaktiverede findes ikke i tilstandene og springes over."""
+        ud = {}
+        for s in self.hass.states.async_all("calendar"):
+            obj = s.entity_id.split(".", 1)[1]
+            for b in self.boern:
+                rest, f = obj.split("_", 1)[-1], slugify(b["fornavn"])
+                if any(obj.startswith(f"{k}_") for k in slags) and (rest == f or rest.startswith(f"{f}_")):
+                    ud[s.entity_id] = b["fornavn"]
+        return ud
+
+    def _fp(self) -> str | None:
+        s = self.hass.states.get(BESKED_SENSOR)
+        if not s or s.state != "on":
+            return None
+        a = s.attributes
+        return tolk.fingeraftryk(a.get("subject"), a.get("sender"), a.get("text"))
+
+    # ---------- tjenestekald ----------
+    async def _ai(self, opgave: str, instruktioner: str, struktur: dict) -> dict | None:
+        self.ai_fejl = ""
+        try:
+            async with asyncio.timeout(AI_TID):
+                r = await self.hass.services.async_call("ai_task", "generate_data", {
+                    "entity_id": self.ai, "task_name": opgave, "instructions": instruktioner, "structure": struktur},
+                    blocking=True, return_response=True)
+        except (HomeAssistantError, ValueError, TimeoutError) as e:
+            _LOGGER.warning("PHome Aula: AI-kaldet '%s' fejlede: %r", opgave, e)
+            self.ai_fejl = str(e) or type(e).__name__
+            return None
+        except Exception as e:  # noqa: BLE001 – en AI-integration, der lader en ukendt fejl slippe ud, må ikke stoppe resten
+            _LOGGER.exception("PHome Aula: AI-kaldet '%s' fejlede", opgave)
+            self.ai_fejl = str(e) or type(e).__name__
+            return None
+        data = (r or {}).get("data")
+        return data if isinstance(data, dict) else None
+
+    async def _kald(self, domæne: str, tjeneste: str, data: dict, svar: bool = False) -> Any:
+        try:
+            return await self.hass.services.async_call(domæne, tjeneste, data, blocking=True, return_response=svar)
+        except (HomeAssistantError, ValueError, vol.Invalid) as e:
+            _LOGGER.warning("PHome Aula: %s.%s fejlede: %r", domæne, tjeneste, e)
+            return None
+
+    async def _send(self, titel: str, tekst: str, haster: bool = False, tag: str | None = None) -> None:
+        if self.stoppet:
+            return
+        if self.skygge:
+            _LOGGER.debug("PHome Aula (skygge – sendes ikke): %s", titel)
+            return
+        ekstra = {"group": "aula", "priority": "high" if haster else "normal", "ttl": 0,
+                  "push": {"interruption-level": "time-sensitive" if haster else "active"}} | ({"tag": tag} if tag else {})
+        for n in self.o.get(CONF_NOTIFY) or []:
+            domæne, _, tjeneste = n.rpartition(".")
+            await self._kald(domæne or "notify", tjeneste, {"title": titel, "message": tekst, "data": ekstra})
+
+    async def _events(self, eids: list[str], dage: int) -> dict[str, list[dict]]:
+        if not eids:
+            return {}
+        r = await self._kald("calendar", "get_events", {"entity_id": eids, "start_date_time": dt_util.start_of_local_day().isoformat(),
+                                                         "duration": {"days": dage}}, svar=True)
+        return {k: v.get("events", []) for k, v in (r or {}).items() if isinstance(v, dict)}
+
+    async def _api(self, uri: str) -> object:
+        """Læsekald til Aula (kun GET). None, hvis Aula ikke svarer, eller funktionen ikke findes for institutionen."""
+        r = await self._kald(AULA, "api_call", {"uri": uri}, svar=True)
+        return r if tolk._data(r) is not None else None
+
+    async def _opret(self, data: dict) -> bool:
+        if self.stoppet or self.skygge or not (kal := self.o.get(CONF_KALENDER)):
+            _LOGGER.debug("PHome Aula (skygge/ingen kalender – oprettes ikke): %s", data.get("summary"))
+            return False
+        await self._kald("calendar", "create_event", {"entity_id": kal} | data)
+        return True
+
+    # ---------- beskeder ----------
+    async def _besked_aendret(self, event: Event) -> None:
+        ny = event.data.get("new_state")
+        self.meld()  # panelet viser den ulæste besked
+        if not ny or ny.state != "on" or not self.har("beskeder"):
+            return
+        a = ny.attributes
+        if not str(a.get("text") or "") or tolk.egen(a.get("sender"), tolk.navne(self.o.get(CONF_IGNORER))):
+            return
+        fp = tolk.fingeraftryk(a.get("subject"), a.get("sender"), a.get("text"))
+        if fp == self.t["fp"]:
+            return
+        self.t["fp"] = fp
+        await self._gem()
+        await self.behandl(str(a.get("sender") or ""), str(a.get("subject") or ""), str(a.get("text") or ""))
+
+    async def behandl(self, afsender: str, emne: str, tekst: str, kun_vigtigt: bool = False, proev: bool = False) -> dict:
+        """En Aula-besked eller et opslag: AI'en tolker, aftaler i kalenderen, besked til telefonerne. proev=True ændrer intet."""
+        async with self._laas:
+            ren = tolk.ren(tekst)
+            i_dag = dt_util.now().date()
+            if not self.ai:  # uden AI: kun en kort besked om direkte beskeder (ikke opslag)
+                ud = {"ai_ok": False, "relevant": not kun_vigtigt, "haster": False, "resume": ren[:200], "handling": "", "events": []}
+                if not proev and not kun_vigtigt:
+                    self.t["seneste"] = {"afsender": afsender, "emne": emne, "resume": ren[:250], "tid": dt_util.now().isoformat()}
+                    await self._gem()
+                    await self._send(f"Aula · {afsender or 'Aula'}", f"{emne}: {ren[:200]}" if emne else ren[:200])
+                return ud
+            svar = await self._ai("Aula besked", prompt.besked(self.boern, i_dag, afsender, emne, ren, self.uden_foedselsdage), prompt.BESKED)
+            ok = svar is not None
+            resume = str((svar or {}).get("resume") or "").strip()
+            handling = str((svar or {}).get("handling") or "").strip()
+            evs = tolk.events((svar or {}).get("events_json"), self.boern, i_dag, self.uden_foedselsdage) if ok else []
+            ud = {"ai_ok": ok, "relevant": ok and svar.get("relevant") == "ja", "haster": ok and svar.get("haster") == "ja",
+                  "resume": resume, "handling": handling, "events": evs}
+            if proev:
+                return ud
+            if not ok and not kun_vigtigt:  # AI'en svarede ikke: beskeden må ikke forsvinde – som uden AI
+                await self._send(f"Aula · {afsender or 'Aula'}", f"{emne}: {ren[:200]}" if emne else ren[:200])
+                return ud
+            if evs and self.o.get(CONF_KALENDER):
+                findes = await self._events([self.o[CONF_KALENDER]], 122)
+                eksisterende = findes.get(self.o[CONF_KALENDER], [])
+                for e in evs:
+                    d = tolk.kalender_data(e, tolk.beskrivelse(e, resume))
+                    start = d.get("start_date") or d["start_date_time"]
+                    if not tolk.dublet(d["summary"], start, eksisterende):
+                        await self._opret(d)
+                        eksisterende.append({"summary": d["summary"], "start": start})
+            if ud["relevant"] and resume:
+                self.t["seneste"] = {"afsender": afsender, "emne": emne, "resume": f"{resume}"[:250], "tid": dt_util.now().isoformat()}
+                await self._gem()
+                if not kun_vigtigt or ud["haster"] or handling or evs:
+                    tekst_ud = resume + (f" {handling}" if handling and handling not in resume else "") + (
+                        f" I kalenderen: {', '.join(e['titel'] for e in evs)}." if evs and self.o.get(CONF_KALENDER) else "")
+                    await self._send(f"Aula · {afsender or 'Aula'}{' · HASTER' if ud['haster'] else ''}", tekst_ud, ud["haster"])
+            return ud
+
+    # ---------- opslag ----------
+    async def _hent_poster(self, antal: int = 10) -> list[dict] | None:
+        ids = list(self.o.get(CONF_VOKSNE) or []) + [b["id"] for b in self.boern]
+        uri = "?method=posts.getAllPosts&parent=profile&index=0&" + "&".join(f"institutionProfileIds[]={i}" for i in ids) + \
+              f"&limit={antal}&isUnread=false&ownPost=false"
+        r = await self._kald(AULA, "api_call", {"uri": uri}, svar=True)
+        if r is None:
+            return None
+        return tolk.opslag(r, self.boern, lambda s: dt_util.as_local(datetime.fromisoformat(s)))
+
+    async def hent_opslag(self, proev: bool = False) -> dict:
+        async with self._opslag_laas:  # tik, opstart og tjenesten må ikke behandle de samme opslag samtidig
+            return await self._hent_opslag(proev)
+
+    async def _hent_opslag(self, proev: bool) -> dict:
+        poster = await self._hent_poster()
+        if poster is None:
+            return {"fejl": "Aula svarede ikke"}
+        self.v["opslag"] = [p | {"tekst": p["tekst"][:420]} for p in poster[:6]]
+        nye = tolk.nye_opslag(poster, self.t["set_ids"], self.t["foerste"], dt_util.now().date())
+        ud = {"antal_hentet": len(poster), "foerste_koersel": self.t["foerste"], "nye": [p["titel"] for p in nye]}
+        if proev:
+            return ud
+        self.t["set_ids"], self.t["foerste"] = tolk.husk_ids(self.t["set_ids"], poster), False
+        await self._gem()  # set før behandling: en fejl i ét opslag må ikke give gentagne beskeder hvert 20. minut
+        for p in nye if self.ai and self.har("opslag") else []:  # uden AI sendes opslag ikke (for mange beskeder)
+            if self.stoppet:
+                break
+            try:
+                await self.behandl(f"{p['afsender']} ({p['gruppe']})", p["titel"], p["tekst"], kun_vigtigt=True)
+            except Exception:  # noqa: BLE001 – ét opslag, der fejler, må ikke stoppe de andre
+                _LOGGER.exception("PHome Aula: et opslag kunne ikke behandles")
+        return ud
+
+    # ---------- dagens resumé ----------
+    def status(self) -> list[dict]:
+        ud = []
+        for b in self.boern:
+            s = self.hass.states.get(self.barn_sensor(b["id"]) or "")
+            a = s.attributes if s else {}
+            ud.append({"fornavn": b["fornavn"], "institution": b["institution"], "gruppe": b.get("gruppe", ""),
+                       "status": s.state if s else "unavailable", "ind": a.get("checkInTime"), "ud": a.get("checkOutTime"),
+                       "exit_with": a.get("exitWith")})
+        return ud
+
+    async def dagens_resume(self, tvang: bool = False, proev: bool = False) -> dict:
+        async with self._resume_laas:  # knap, tjeneste og tik må ikke sende to resuméer
+            if not tvang and self.t["resume_dato"] == dt_util.now().date().isoformat():
+                return {"status": "Allerede sendt i dag"}
+            return await self._dagens_resume(tvang, proev)
+
+    async def _dagens_resume(self, tvang: bool, proev: bool) -> dict:
+        if not self.ai:
+            return {"status": "Dagens resumé kræver en AI"}
+        nu = dt_util.now()
+        i_dag = nu.date()
+        poster = await self._hent_poster() or []
+        dagens = [p | {"kl": p["tid"][11:16].replace(":", ".")} for p in poster if p["tid"][:10] == i_dag.isoformat()]
+        status = self.status()
+        tilstede = " ".join(tolk.tilstede(s["fornavn"], s["status"], s["ind"], s["ud"]) for s in status)
+        egne = [p for p in dagens if p["slags"] != "andet"]
+        if not tvang:
+            if not egne and not any(s["ind"] for s in status):
+                return {"status": "Ingen opslag og intet fremmøde i dag – intet resumé"} if (nu.hour, nu.minute) >= RESUME_SENEST else \
+                    {"status": "Venter på dagens opslag"}
+            if not egne and (nu.hour, nu.minute) < RESUME_SENEST:
+                return {"status": "Venter på dagens opslag"}
+        svar = await self._ai("Aula dagens resumé", prompt.resume(self.boern, i_dag, dagens), prompt.RESUME)
+        resume = str((svar or {}).get("resume") or "").strip()
+        husk = str((svar or {}).get("husk") or "").strip()
+        ud = {"dato": i_dag.isoformat(), "tekst": resume, "husk": husk, "opslag": len(dagens),
+              "billeder": sum(p["billeder"] for p in dagens), "tilstede": tilstede, "sendt": nu.isoformat()}
+        if proev or not resume:
+            return ud | ({"status": f"AI'en svarede ikke: {self.ai_fejl}"} if not resume else {})
+        self.t["resume"], self.t["resume_dato"] = ud, i_dag.isoformat()
+        await self._gem()
+        navne = " og ".join(b["fornavn"] for b in self.boern)
+        await self._send(f"{navne}s dag · {prompt.UGEDAGE[i_dag.weekday()]}", (f"Husk: {husk} · " if husk else "") + resume)
+        return ud
+
+    def _resume_tid(self) -> tuple[int, int]:
+        h, m, *_ = str(self.o.get(CONF_RESUME_TID) or STANDARD_RESUME_TID).split(":")
+        return int(h), int(m)
+
+    # ---------- kalendere ----------
+    async def synk(self, proev: bool = False) -> dict:
+        """Aula-kalendrene (30 dage) → den valgte kalender. Kun det, der mangler (samme titel samme dag)."""
+        kal = self.o.get(CONF_KALENDER)
+        if not kal:
+            return {"nye": [], "status": "Ingen kalender valgt"}
+        barn_for = self.aula_kalendere()
+        aula = await self._events(list(barn_for), 30)
+        findes = (await self._events([kal], 30)).get(kal, [])
+        nye = tolk.synk_nye(aula, barn_for, findes, self.uden_foedselsdage)
+        if not proev:
+            for n in nye:
+                await self._opret(tolk.synk_data(n))
+        return {"nye": [n["summary"] for n in nye]}
+
+    async def opdater(self) -> None:
+        """Panelets aftaler (21 dage) og samtaler (60 dage)."""
+        kal = self.o.get(CONF_KALENDER)
+        fornavne = [b["fornavn"] for b in self.boern]
+        aula = self.aula_kalendere(("skoleskema", "ugeplan", "samtaler"))
+        if kal:
+            evs = (await self._events([kal], 21)).get(kal, [])
+        else:  # uden egen kalender: direkte fra Aula (titlen får barnets navn, så filtret finder den)
+            evs = [e | {"summary": tolk.titel(aula[k], str(e.get("summary") or ""))}
+                   for k, l in (await self._events([k for k in aula if not k.startswith("calendar.samtaler")], 21)).items() for e in l]
+        self.v["aftaler"] = tolk.aftaler(evs, fornavne)
+        samtaler = await self._events([k for k in aula if k.startswith("calendar.samtaler")], 60)
+        self.v["samtaler"] = tolk.liste([e for l in samtaler.values() for e in l], 4)
+        self.v["opdateret"] = dt_util.now().isoformat()
+        self.meld()
+
+    # ---------- fremmøde, ferie og lukkedage ----------
+    async def hent_fremmoede(self) -> None:
+        """Planlagte komme/gå-tider (7 dage), ferieanmodninger og lukkedage – kun det, der er slået til, og kun GET."""
+        i_dag = dt_util.now().date()
+        ids = "&".join(f"childIds[]={b['id']}" for b in self.boern)
+        if self.har("fremmoede"):
+            r = await self._api("?method=presence.getPresenceTemplates&" + "&".join(f"filterInstitutionProfileIds[]={b['id']}" for b in self.boern)
+                                + f"&fromDate={i_dag.isoformat()}&toDate={(i_dag + timedelta(days=6)).isoformat()}")
+            if r is not None:
+                self.v["tider"] = tolk.tider(r)
+        if self.har("ferie"):
+            if (r := await self._api(f"?method=presence.getVacationRegistrationsByChildren&{ids}")) is not None:
+                self.v["ferie"] = tolk.ferie(r, i_dag)
+                self.v["ferie_hentet"] = True
+            koder = sorted({b["kode"] for b in self.boern if b.get("kode")})
+            if koder and (r := await self._api("?method=presence.getClosedDays&" + "&".join(f"institutionCodes[]={k}" for k in koder))) is not None:
+                self.v["lukket"] = tolk.lukkedage(r, i_dag)
+        self.meld()
+
+    async def ferie_paamindelser(self) -> None:
+        """Besked om en ny ferieanmodning, der mangler svar – og igen kort før svarfristen."""
+        i_dag = dt_util.now().date()
+        if not self.v.get("ferie_hentet"):  # Aula svarede ikke (fx udløbet login): rør hverken beskeder eller hukommelse
+            return
+        mindet = self.t["ferie_mindet"]
+        navn = {b["id"]: b["fornavn"] for b in self.boern}
+        for f in self.v["ferie"]:
+            nøgle = f"{f['id']}_{f['barn']}"
+            if not (slags := tolk.ferie_paamind(f, mindet.get(nøgle, []), i_dag, FERIE_VARSEL_DAGE)) or self.stoppet or self.skygge:
+                continue  # i skygge huskes intet som sendt – så kommer påmindelsen, når skyggen slås fra
+            frist = f" Svar senest {date_dk(f['frist'])}." if f["frist"] else ""
+            await self._send(f"Aula · {'Husk at svare: ' if slags == 'frist' else ''}{f['titel']}",
+                             f"{navn.get(f['barn'], '')}: {date_dk(f['fra'])}–{date_dk(f['til'])}. Svar i Aula under Komme/gå.{frist}",
+                             tag=f"aula_ferie_{nøgle}")
+            mindet[nøgle] = [*mindet.get(nøgle, []), slags]
+            await self._gem()
+        if gamle := [k for k in mindet if k not in {f"{f['id']}_{f['barn']}" for f in self.v["ferie"]}]:
+            for k in gamle:
+                mindet.pop(k)  # slut eller slettet
+            await self._gem()
+
+    # ---------- skole ----------
+    def skole(self) -> dict[str, dict]:
+        """Fornavn → skoledata fra Aula-sensoren (ugeplan, opgaver, huskeliste, skolemad). Kun børn med noget."""
+        if not self.har("skole"):
+            return {}
+        ud = {}
+        for b in self.boern:
+            s = self.hass.states.get(self.barn_sensor(b["id"]) or "")
+            if s and (d := tolk.skole(s.attributes, dt_util.now().date())):
+                ud[b["fornavn"]] = d
+        return ud
+
+    async def ugens_overblik(self, tvang: bool = False, proev: bool = False) -> dict:
+        async with self._uge_laas:
+            i_dag = dt_util.now().date()
+            if not tvang and self.t["uge_dato"] == i_dag.isoformat():
+                return {"status": "Allerede sendt i dag"}
+            if not self.ai:
+                return {"status": "Ugens overblik kræver en AI"}
+            naeste = i_dag.weekday() >= 5  # i weekenden: den kommende uge
+            data = {n: {"ugeplan": d.get("ugeplan_naeste" if naeste else "ugeplan", ""), "huskeliste": d.get("huskeliste", ""),
+                        "opgaver": d.get("opgaver", [])} for n, d in self.skole().items()}
+            data = {n: d for n, d in data.items() if d["ugeplan"] or d["huskeliste"] or d["opgaver"]}
+            if not data:
+                return {"status": "Ingen ugeplan, opgaver eller huskeliste i Aula"}
+            svar = await self._ai("Aula ugens overblik", prompt.uge(self.boern, i_dag, data, naeste), prompt.RESUME)
+            tekst, husk = str((svar or {}).get("resume") or "").strip(), str((svar or {}).get("husk") or "").strip()
+            ud = {"dato": i_dag.isoformat(), "tekst": tekst, "husk": husk, "sendt": dt_util.now().isoformat()}
+            if proev or not tekst:
+                return ud | ({"status": f"AI'en svarede ikke: {self.ai_fejl}"} if not tekst else {})
+            self.t["uge"], self.t["uge_dato"] = ud, i_dag.isoformat()
+            await self._gem()
+            await self._send(f"Ugen for {' og '.join(data)}", (f"Husk: {husk} · " if husk else "") + tekst)
+            return ud
+
+    # ---------- afhentning ----------
+    async def _barn_aendret(self, event: Event) -> None:
+        ny, gl = event.data.get("new_state"), event.data.get("old_state")
+        self.meld()
+        udfald = ("unavailable", "unknown")
+        if not ny or not gl or ny.state in udfald or gl.state in udfald:  # Aula faldt ud/genstartede: ingen falske alarmer
+            return
+        b = next((b for b in self.boern if b["id"] == ny.attributes.get("institutionProfileId")), None)
+        if not b:
+            return
+        if not self.har("afhentning"):
+            return
+        ew = ny.attributes.get("exitWith")
+        if ew != (gl.attributes.get("exitWith") if gl else None) and tolk.fremmed_afhenter(ew, tolk.navne(self.o.get(CONF_AFHENTERE))):
+            await self._send(f"⚠️ {b['fornavn']} er hentet af en anden",
+                             f"Aula: {b['fornavn']} forlod {b['institution']} {ny.attributes.get('checkOutTime') or ''} med \"{ew}\". Tjek Aula.",
+                             haster=True, tag=f"aula_afhentning_{b['id']}")
+        if ny.state == GAAET and gl.state != GAAET and self._ingen_ved(b["institution"]):
+            await self._send(f"⚠️ {b['fornavn']} er stemplet ud",
+                             f"{b['fornavn']} blev stemplet ud kl. {ny.attributes.get('checkOutTime') or ''}, men ingen af jer har været ved "
+                             f"{b['institution']}. Tjek Aula.", haster=True, tag=f"aula_afhentning_{b['id']}")
+
+    def personer(self) -> list[str]:
+        """De valgte personer – eller alle personer i Home Assistant."""
+        return list(self.o.get(CONF_PERSONER) or self.hass.states.async_entity_ids("person"))
+
+    def _ved(self, person: str) -> list[str]:
+        """Institutioner, personen er ved lige nu: GPS-afstand (+ telefonens unøjagtighed, højst 100 m) – eller personen står i en
+        zone, hvis midtpunkt ligger ved institutionen (iPhones melder ofte kun position ved zoneskift)."""
+        s = self.hass.states.get(person)
+        if not s:
+            return []
+        a = s.attributes
+        punkter = []
+        if isinstance(a.get("latitude"), (int, float)) and isinstance(a.get("longitude"), (int, float)):
+            punkter.append((a["latitude"], a["longitude"], min(max(float(a.get("gps_accuracy") or 0), 0), 100)))
+        for z in self.hass.states.async_all("zone"):
+            if s.state not in ("home", "not_home") and z.name == s.state and isinstance(z.attributes.get("latitude"), (int, float)):
+                punkter.append((z.attributes["latitude"], z.attributes["longitude"], 0))
+        return [i for i, p in (self.o.get(CONF_STEDER) or {}).items()
+                if any(sted.afstand(la, lo, p["latitude"], p["longitude"]) <= float(p.get("radius") or sted.RADIUS_M) + u for la, lo, u in punkter)]
+
+    def _ingen_ved(self, institution: str) -> bool:
+        """Ingen af personerne er ved institutionen nu eller har været der de sidste 45 min (kun når vagten er slået til)."""
+        if not self.har("afhentning") or institution not in (self.o.get(CONF_STEDER) or {}):
+            return False
+        if any(institution in self._ved(p) for p in self.personer()):
+            return False
+        sidst = dt_util.parse_datetime(self.t["ved"].get(institution) or "")
+        return not sidst or dt_util.now() - sidst > timedelta(minutes=VED_MINUTTER)
+
+    async def _person_aendret(self, event: Event) -> None:
+        if ved := self._ved(event.data["entity_id"]):
+            for i in ved:
+                self.t["ved"][i] = dt_util.now().isoformat()
+            await self._gem()
+
+    # ---------- rytme ----------
+    async def _tik(self, nu: datetime) -> None:
+        m = nu.minute
+        try:
+            if m % 20 == 0 and OPSLAG_FRA <= nu.hour < OPSLAG_TIL and self.har("opslag"):
+                await self.hent_opslag()
+            if m == 5 and nu.hour in (6, 9, 12, 15, 18) and (self.har("fremmoede") or self.har("ferie")):
+                await self.hent_fremmoede()
+                if self.har("ferie") and nu.hour >= 9:
+                    await self.ferie_paamindelser()
+            if (self.har("skole") and self.ai and (nu.weekday(), nu.hour, m) == (UGE_OVERBLIK[0], UGE_OVERBLIK[1], 0)):
+                await self.ugens_overblik()
+            if m % 30 == 0 and self.har("synk"):
+                await self.synk()
+            if m % 15 == 0:
+                await self.opdater()
+            if (m % 10 == 0 and self.ai and self.har("resume") and nu.weekday() < 5
+                    and self.t["resume_dato"] != nu.date().isoformat() and self._resume_tid() <= (nu.hour, m) and nu.hour < RESUME_SLUT):
+                r = await self.dagens_resume()
+                if "Ingen opslag og intet fremmøde" in str(r.get("status", "")):
+                    self.t["resume_dato"] = nu.date().isoformat()  # fri eller syg: prøv ikke igen i dag
+                    await self._gem()
+        except Exception:  # noqa: BLE001 – én fejl i en kørsel må ikke stoppe rytmen
+            _LOGGER.exception("PHome Aula: fejl i den faste kørsel")
+

@@ -1,0 +1,15 @@
+{
+  "domain": "phome_aula",
+  "name": "PHome Aula",
+  "after_dependencies": ["ai_task", "calendar", "frontend", "http", "notify", "panel_custom", "person", "zone"],
+  "codeowners": ["@Vuzeoc"],
+  "config_flow": true,
+  "dependencies": [],
+  "documentation": "https://github.com/Vuzeoc/phome-aula",
+  "integration_type": "service",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/Vuzeoc/phome-aula/issues",
+  "requirements": [],
+  "single_config_entry": true,
+  "version": "0.1.0"
+}
