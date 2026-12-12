@@ -85,7 +85,16 @@ class _Steder:
         return self.async_show_form(  # type: ignore[attr-defined]
             step_id=step_id, data_schema=vol.Schema({vol.Required(i, default=v): sel.LocationSelector(sel.LocationSelectorConfig(radius=True))
                                                      for i, v in forslag.items()}),
-            description_placeholders={"institutioner": ", ".join(fundet) or "-", "ikke_fundet": ", ".join(self._ikke_fundet) or "-"})
+            description_placeholders={"institutioner": ", ".join(fundet) or "-", "advarsel": self._advarsel()})
+
+    def _advarsel(self) -> str:
+        """Advarslen vises kun, når en institution ikke blev fundet (pladsholdere kan ikke gøres betingede i oversættelserne)."""
+        if not self._ikke_fundet:
+            return ""
+        navne = ", ".join(self._ikke_fundet)
+        if self.hass.config.language.startswith("da"):
+            return f"\n\n**Ikke fundet: {navne}.** Nålen står ved jeres hjem – I SKAL flytte den hen til institutionen, ellers tror vagten, at hjemmet er institutionen."
+        return f"\n\n**Not found: {navne}.** Its pin starts at your home - you MUST move it to the institution, or the guard will think home is the institution."
 
 
 class PHomeAulaConfigFlow(_Steder, ConfigFlow, domain=DOMAIN):

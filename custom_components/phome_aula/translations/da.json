@@ -31,7 +31,7 @@
       },
       "steder": {
         "title": "Hvor ligger institutionen?",
-        "description": "Vi har slået {institutioner} op i OpenStreetMap. Tjek nålen på kortet, og flyt den, hvis den står forkert. Cirklen er, hvor tæt på der tæller som 'ved institutionen'. Kun institutionens navn og kommune blev sendt til OpenStreetMap.\n\nIkke fundet: {ikke_fundet}. Nålen står ved jeres hjem – I SKAL flytte den hen til institutionen, ellers tror vagten, at hjemmet er institutionen."
+        "description": "Vi har slået {institutioner} op i OpenStreetMap. Tjek nålen på kortet, og flyt den, hvis den står forkert. Cirklen er, hvor tæt på der tæller som 'ved institutionen'. Kun institutionens navn og kommune blev sendt til OpenStreetMap.{advarsel}"
       }
     },
     "abort": {
@@ -76,7 +76,7 @@
       },
       "steder": {
         "title": "Hvor ligger institutionen?",
-        "description": "Vi har slået {institutioner} op i OpenStreetMap. Tjek nålen på kortet, og flyt den, hvis den står forkert. Cirklen er, hvor tæt på der tæller som 'ved institutionen'. Kun institutionens navn og kommune blev sendt til OpenStreetMap.\n\nIkke fundet: {ikke_fundet}. Nålen står ved jeres hjem – I SKAL flytte den hen til institutionen, ellers tror vagten, at hjemmet er institutionen."
+        "description": "Vi har slået {institutioner} op i OpenStreetMap. Tjek nålen på kortet, og flyt den, hvis den står forkert. Cirklen er, hvor tæt på der tæller som 'ved institutionen'. Kun institutionens navn og kommune blev sendt til OpenStreetMap.{advarsel}"
       }
     },
     "error": {

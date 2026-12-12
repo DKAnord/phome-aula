@@ -45,8 +45,7 @@ T = {
             "foedselsdage": "Birthdays in the calendar",
         },
         "steder": ("Where is the institution?", "We looked up {institutioner} on OpenStreetMap. Check the pin on the map and move it if needed. "
-                   "The circle is how close counts as 'at the institution'. Only the institution's name and municipality were sent to OpenStreetMap.\n\n"
-                   "Not found: {ikke_fundet}. Its pin starts at your home - you MUST move it to the institution, or the guard will think home is the institution."),
+                   "The circle is how close counts as 'at the institution'. Only the institution's name and municipality were sent to OpenStreetMap.{advarsel}"),
         "sensor": "Aula",
         "ikke_klar": "PHome Aula is not set up or not started.",
         "aula_mangler_ex": "The Aula integration is not started yet.",
@@ -98,8 +97,7 @@ T = {
             "foedselsdage": "Fødselsdage i kalenderen",
         },
         "steder": ("Hvor ligger institutionen?", "Vi har slået {institutioner} op i OpenStreetMap. Tjek nålen på kortet, og flyt den, hvis den "
-                   "står forkert. Cirklen er, hvor tæt på der tæller som 'ved institutionen'. Kun institutionens navn og kommune blev sendt til OpenStreetMap.\n\n"
-                   "Ikke fundet: {ikke_fundet}. Nålen står ved jeres hjem – I SKAL flytte den hen til institutionen, ellers tror vagten, at hjemmet er institutionen."),
+                   "står forkert. Cirklen er, hvor tæt på der tæller som 'ved institutionen'. Kun institutionens navn og kommune blev sendt til OpenStreetMap.{advarsel}"),
         "sensor": "Aula",
         "ikke_klar": "PHome Aula er ikke sat op eller ikke startet.",
         "aula_mangler_ex": "Aula-integrationen er ikke startet endnu.",

@@ -47,6 +47,9 @@ Til både dagtilbud og skole. Under **Funktioner** vælger I selv, hvad der skal
 
 ## Installation
 
+**Trin for trin med billeder: [Installationsguide](docs/INSTALLATION.md).** PHome Aula kræver
+[Aula-integrationen](https://github.com/scaarup/aula) (scaarup) – den logger ind i Aula med jeres MitID; PHome Aula bygger oven på den.
+
 1. Installér **Aula** og sæt den op.
 2. Installér **PHome Aula** fra Markedspladsen (HACS) og genstart Home Assistant.
 3. **Indstillinger → Enheder og tjenester → Tilføj integration → PHome Aula.** Børnene findes selv via Aula – vælg dem, og vælg
@@ -96,3 +99,6 @@ notifications to your phones, makes a daily summary of the children's day, shows
 unexpected pick-ups. Every feature can be turned on or off. PHome Aula only reads from Aula and never changes anything there. A sidebar panel
 shows the day at a glance. Shadow mode is on by default (nothing is sent or written until you turn it off). Message texts are
 sent to the AI you choose – pick a local model if you prefer.
+
+**Requires** the [Aula integration](https://github.com/scaarup/aula) by scaarup (it handles the MitID login). Step-by-step guide with
+pictures (Danish): [docs/INSTALLATION.md](docs/INSTALLATION.md).

@@ -149,6 +149,10 @@ async def main():
         "ignorer": "Test Jensen", "afhentere": "anne, morfar", "personer": ["person.anne"],
         "funktioner": ["beskeder", "opslag", "resume", "fremmoede", "afhentning", "ferie", "skole", "synk"], "skygge": False})
     assert r["type"] == "form" and r["step_id"] == "steder" and r["description_placeholders"]["institutioner"] == "Solsikken", r
+    assert r["description_placeholders"]["advarsel"] == "", r  # fundet: ingen "flyt nålen"-advarsel
+    ikke = sys.modules["custom_components.phome_aula.config_flow"]._Steder()
+    ikke.hass, ikke._ikke_fundet = hass, ["Solsikken"]
+    assert "Solsikken" in ikke._advarsel() and ("MUST" in ikke._advarsel() or "SKAL" in ikke._advarsel())  # ikke fundet: advarslen vises
     nål = {str(k): k.default() for k in r["data_schema"].schema}
     assert nål == {"Solsikken": {"radius": 150, "latitude": 55.4, "longitude": 10.4}}, nål  # fundet i (falsk) OpenStreetMap
     assert SOEG == [("Solsikken", "Testby")], SOEG  # kun institutionens navn og kommune sendes

@@ -31,7 +31,7 @@
       },
       "steder": {
         "title": "Where is the institution?",
-        "description": "We looked up {institutioner} on OpenStreetMap. Check the pin on the map and move it if needed. The circle is how close counts as 'at the institution'. Only the institution's name and municipality were sent to OpenStreetMap.\n\nNot found: {ikke_fundet}. Its pin starts at your home - you MUST move it to the institution, or the guard will think home is the institution."
+        "description": "We looked up {institutioner} on OpenStreetMap. Check the pin on the map and move it if needed. The circle is how close counts as 'at the institution'. Only the institution's name and municipality were sent to OpenStreetMap.{advarsel}"
       }
     },
     "abort": {
@@ -76,7 +76,7 @@
       },
       "steder": {
         "title": "Where is the institution?",
-        "description": "We looked up {institutioner} on OpenStreetMap. Check the pin on the map and move it if needed. The circle is how close counts as 'at the institution'. Only the institution's name and municipality were sent to OpenStreetMap.\n\nNot found: {ikke_fundet}. Its pin starts at your home - you MUST move it to the institution, or the guard will think home is the institution."
+        "description": "We looked up {institutioner} on OpenStreetMap. Check the pin on the map and move it if needed. The circle is how close counts as 'at the institution'. Only the institution's name and municipality were sent to OpenStreetMap.{advarsel}"
       }
     },
     "error": {
