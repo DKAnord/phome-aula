@@ -49,6 +49,23 @@ Til både dagtilbud og skole. Under **Funktioner** vælger I selv, hvad der skal
   ugen, seneste opslag og samtaler. Følger jeres Home Assistant-tema.
 - **Skyggetilstand** – slået til fra start: alt læses og vises, men intet sendes og intet skrives i kalendere, før I slår den fra.
 
+## Udseende
+
+Sidepanelet følger jeres Home Assistant-tema (lyst eller mørkt). Farvetemaet vælges under Indstillinger → PHome Aula.
+Hvert barn har sin egen farve overalt. Billederne viser opdigtede børn.
+
+| Taskehuset · lyst | Taskehuset · mørkt |
+|---|---|
+| <img src="docs/billeder/design/taskehuset-lys.png" alt="Taskehuset, lyst tema" width="420"> | <img src="docs/billeder/design/taskehuset-moerk.png" alt="Taskehuset, mørkt tema" width="420"> |
+| **Solnedgang · mørkt** | **Hav · lyst** |
+| <img src="docs/billeder/design/solnedgang-moerk.png" alt="Solnedgang, mørkt tema" width="420"> | <img src="docs/billeder/design/hav-lys.png" alt="Hav, lyst tema" width="420"> |
+
+| Telefon · ét barn | Telefon · flere børn |
+|---|---|
+| <img src="docs/billeder/design/mobil-moerk-1barn.png" alt="Telefon, ét barn, mørkt tema" width="260"> | <img src="docs/billeder/design/mobil-lys-3boern.png" alt="Telefon, flere børn, lyst tema" width="260"> |
+
+På telefonen har panelet Home Assistants menuknap (☰), så I kan komme videre til resten af Home Assistant.
+
 ## Krav
 
 - Home Assistant 2026.11 eller nyere.

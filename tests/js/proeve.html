@@ -41,7 +41,8 @@
     boern: [{ fornavn: "Ida", institution: "Solsikken", gruppe: "Mariehønen", status: "Kommet", ind: "07:30", ud: null },
             { fornavn: "Bo", institution: "Skovskolen", gruppe: "2.A", status: "Gået", ind: "08:00", ud: "13:45" },
             { fornavn: "Liv", institution: "Skovskolen", gruppe: "5.B", status: "n/a", ind: null, ud: null }].filter((b) => navne.includes(b.fornavn)),
-    besked: { emne: "Juleklip <script>alert(1)<\/script>", afsender: "Pædagog A", tekst: "Husk at tage en saks med i morgen. <b>Tak!</b>" },
+    besked: valg.ren ? { emne: "Juleklip", afsender: "Pædagog A", tekst: "Husk at tage en saks med i morgen. Tak!" }  // #ren: til README-billeder
+      : { emne: "Juleklip <script>alert(1)<\/script>", afsender: "Pædagog A", tekst: "Husk at tage en saks med i morgen. <b>Tak!</b>" },
     seneste: { afsender: "Pædagog B", emne: "Skovtur", resume: "Skovtur i morgen 9–13. Pak madpakke og drikkedunk.", tid: t(3) },
     resume: { dato: d(0), tekst: "Ida har klippet julepynt og været på legepladsen i sneen. Bo har haft matematik med terninger.",
               husk: "Tilmeld juleafslutning inden fredag", tilstede: "Ida kom kl. 07.30 og er der stadig.", opslag: 2, billeder: 5 },
@@ -67,7 +68,7 @@
                  Liv: { skolemad: "", opgaver: [{ titel: "Brøker, opgave 4–9", dato: d(1), fag: "Matematik", indhold: "" }, { titel: "Aflever boganmeldelse", dato: d(3), fag: "Dansk", indhold: "" }],
                         huskeliste: "", ugeplan: "Onsdag: svømning\nTorsdag: juleklip", ugeplan_naeste: "" } }),
     uge: { dato: d(-1), tekst: "Bo har idræt torsdag og dansklektier til tirsdag.", husk: "Idrætstøj torsdag" },
-    indstillinger: { skygge: true, ai: true, kalender: "calendar.familie", resume: true, resume_tid: "15:30", ai_fejl: "", tema: valg.tema,
+    indstillinger: { skygge: !valg.ren, ai: true, kalender: "calendar.familie", resume: true, resume_tid: "15:30", ai_fejl: "", tema: valg.tema,
                      funktioner: ["beskeder", "opslag", "resume", "fremmoede", "afhentning", "ferie", "skole"] },
   };
   const el = document.querySelector("phome-aula-panel");
