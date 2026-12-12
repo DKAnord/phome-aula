@@ -243,6 +243,7 @@ async def main():
     assert s.state == "3" and [x["navn"] for x in s.attributes["aftaler"]] == ["Skovtur", "Teater", "Forældresamtale"], s.attributes["aftaler"]
     assert s.attributes["aftaler"][0]["medbring"] == "Madpakke" and s.attributes["samtaler"][0]["tid"] == "14.00"
     assert s.attributes["besked"]["emne"] == "X" and s.attributes["indstillinger"]["resume"] is True
+    assert s.attributes["indstillinger"]["tema"] == "taskehuset"  # standardtema uden valg
 
     # --- dagens resumé: venter, intet fremmøde, sender med opslag, kun én gang ---
     nulstil()
@@ -403,6 +404,21 @@ async def main():
     await a.hent_opslag()
     assert not KALD["notify"] and not KALD["ai"]
     assert hass.states.get("sensor.phome_aula").attributes["indstillinger"]["resume"] is False
+
+    # --- helligdage og lukkedage: besked dagen før + panelets fridage ---
+    hass.config_entries.async_update_entry(entry, options=entry.options | {"funktioner": ["beskeder", "helligdage"]})
+    await vent(hass)
+    a = entry.runtime_data
+    nulstil()
+    from datetime import date as _d
+    await a.fridag_beskeder(_d(2026, 5, 13))
+    assert [n[1:3] for n in KALD["notify"]][0] == ("Aula · Husk i morgen", "I morgen: Kristi himmelfartsdag – Solsikken holder sandsynligvis lukket.\n"
+                                                    "14.05 Kristi himmelfartsdag\n15.05 Fredag efter Kristi himmelfart (tjek om der er åbent)"), KALD["notify"]
+    nulstil()
+    await a.fridag_beskeder(_d(2026, 5, 12))
+    assert not KALD["notify"]
+    a.meld()
+    assert isinstance(hass.states.get("sensor.phome_aula").attributes["fridage"], list)
 
     # --- genindlæs + fjern: panelet og tjenester fejler pænt ---
     assert await hass.config_entries.async_unload(entry.entry_id)

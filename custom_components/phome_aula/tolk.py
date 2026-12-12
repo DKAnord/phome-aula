@@ -307,6 +307,77 @@ def lukkedage(svar: object, i_dag: date) -> list[dict]:
     return sorted({(d["kode"], d["fra"], d["titel"]): d for d in ud}.values(), key=lambda d: d["fra"])
 
 
+# ---------- helligdage og lukkedage ----------
+def paaske(aar: int) -> date:
+    """Påskedag (gregoriansk, anonym algoritme)."""
+    a, b, c = aar % 19, aar // 100, aar % 100
+    d, e = divmod(b, 4)
+    g = (8 * b + 13) // 25
+    h = (19 * a + b - d - g + 15) % 30
+    i, k = divmod(c, 4)
+    ll = (32 + 2 * e + 2 * i - h - k) % 7
+    m = (a + 11 * h + 19 * ll) // 433
+    md = h + ll - 7 * m + 114
+    return date(aar, md // 31, md % 31 + 1)
+
+
+def helligdage(aar: int) -> dict[date, tuple[str, str]]:
+    """Danske helligdage ('helligdag') og dage, hvor mange institutioner holder lukket eller har nødpasning ('tjek')."""
+    p = paaske(aar)
+    d = {p + timedelta(days=n): (navn, "helligdag") for n, navn in (
+        (-3, "Skærtorsdag"), (-2, "Langfredag"), (0, "Påskedag"), (1, "2. påskedag"), (39, "Kristi himmelfartsdag"),
+        (49, "Pinsedag"), (50, "2. pinsedag"))}
+    d |= {date(aar, 1, 1): ("Nytårsdag", "helligdag"), date(aar, 12, 25): ("Juledag", "helligdag"), date(aar, 12, 26): ("2. juledag", "helligdag")}
+    d |= {p + timedelta(days=40): ("Fredag efter Kristi himmelfart", "tjek"), date(aar, 6, 5): ("Grundlovsdag", "tjek"),
+          date(aar, 12, 24): ("Juleaften", "tjek"), date(aar, 12, 31): ("Nytårsaftensdag", "tjek")}
+    d |= {date(aar, 12, n): ("Mellem jul og nytår", "tjek") for n in range(27, 31)}
+    return d
+
+
+def fridage(i_dag: date, dage: int, lukket: list[dict]) -> list[dict]:
+    """De næste dage, der ikke er almindelige hverdage: lukket (Aula) > helligdag > tjek > weekend."""
+    ud = []
+    for n in range(dage):
+        d = i_dag + timedelta(days=n)
+        iso = d.isoformat()
+        luk = next((x for x in lukket if x["fra"] <= iso <= x["til"]), None)
+        hd = helligdage(d.year).get(d)
+        if luk:
+            ud.append({"dato": iso, "navn": luk["titel"] if luk["titel"] != "Lukket" and not hd else (hd[0] if hd else "Lukket"), "slags": "lukket"})
+        elif hd:
+            ud.append({"dato": iso, "navn": hd[0], "slags": hd[1]})
+        elif d.weekday() >= 5:
+            ud.append({"dato": iso, "navn": "Weekend", "slags": "weekend"})
+    return ud
+
+
+def fridag_tekst(f: dict) -> str:
+    """'24.12 Juleaften (tjek om der er åbent)'."""
+    hale = {"lukket": " (lukket ifølge Aula)", "tjek": " (tjek om der er åbent)"}.get(f["slags"], "")
+    return f"{f['dato'][8:10]}.{f['dato'][5:7]} {f['navn']}{hale}"
+
+
+def fridag_beskeder(i_dag: date, lukket: list[dict]) -> list[tuple[str, list[dict]]]:
+    """Hvad der skal siges kl. 18 i dag: ('i_morgen', [fridage i stræk fra i morgen]) dagen før, når i dag er en almindelig hverdag,
+    og ('naeste_uge', [hverdags-fridage mandag–fredag]) om søndagen. Weekender nævnes ikke."""
+    kom = fridage(i_dag, 15, lukket)
+    efter = {f["dato"]: f for f in kom}
+    ud: list[tuple[str, list[dict]]] = []
+    i_morgen = (i_dag + timedelta(days=1)).isoformat()
+    if i_dag.weekday() < 5 and i_dag.isoformat() not in efter and efter.get(i_morgen, {}).get("slags", "weekend") != "weekend":
+        stræk, n = [], 1
+        while (f := efter.get((i_dag + timedelta(days=n)).isoformat())):
+            if f["slags"] != "weekend":
+                stræk.append(f)
+            n += 1
+        ud.append(("i_morgen", stræk))
+    if i_dag.weekday() == 6:
+        uge = [f for f in kom if f["slags"] != "weekend" and i_dag.isoformat() < f["dato"] <= (i_dag + timedelta(days=5)).isoformat()]
+        if uge:
+            ud.append(("naeste_uge", uge))
+    return ud
+
+
 def ferie_paamind(f: dict, mindet: list[str], i_dag: date, varsel: int) -> str | None:
     """Hvilken påmindelse en ferieanmodning skal have nu: 'ny' (første gang), 'frist' (få dage før svarfristen) eller None."""
     if not f["mangler"] or (f["frist"] and f["frist"] < i_dag.isoformat()):

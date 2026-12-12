@@ -1,46 +1,79 @@
 <!DOCTYPE html>
 <html lang="da"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PHome Aula – prøve</title>
 <style>
-  :root{--primary-background-color:#111827;--card-background-color:#1f2937;--primary-text-color:#f3f4f6;--secondary-text-color:#9ca3af;
-    --primary-color:#3b82f6;--divider-color:#374151;--success-color:#34d399;--warning-color:#fbbf24;--text-primary-color:#fff}
-  body.lys{--primary-background-color:#f5f5f5;--card-background-color:#fff;--primary-text-color:#212121;--secondary-text-color:#6b7280;--divider-color:#e5e7eb}
-  body{margin:0}
+  /* Home Assistants standardtema: mørkt og (body.lys) lyst */
+  :root{--primary-background-color:#111111;--card-background-color:#1c1c1c;--primary-text-color:#e1e1e1;--secondary-text-color:#9b9b9b;
+    --primary-color:#03a9f4;--divider-color:rgba(225,225,225,.12);--app-header-background-color:#101e24;--app-header-text-color:#e1e1e1}
+  body.lys{--app-header-background-color:#03a9f4;--app-header-text-color:#fff;--primary-background-color:#fafafa;--card-background-color:#ffffff;--primary-text-color:#212121;--secondary-text-color:#727272;--divider-color:rgba(0,0,0,.12)}
+  body{margin:0;background:var(--primary-background-color)}
+  nav{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:0 12px 24px;font:13px sans-serif;color:var(--secondary-text-color)}
 </style></head>
 <body>
 <phome-aula-panel></phome-aula-panel>
+<nav>Prøve:
+  <select id="lys"><option value="">Mørkt</option><option value="lys">Lyst</option></select>
+  <select id="tema"><option>taskehuset</option><option>solnedgang</option><option>hav</option></select>
+  <select id="boern"><option value="1">1 barn (Ida)</option><option value="2">2 børn</option><option value="3">3 børn</option><option value="skole">1 skolebarn (Bo)</option></select>
+</nav>
 <script src="../../custom_components/phome_aula/www/phome-aula-panel.js"></script>
 <script>
-  // Opdigtede data – samme form som sensor.phome_aula
-  if (location.hash === "#lys") document.body.classList.add("lys");
+  // Stand-in for Home Assistants egen menuknap (findes kun i HA): viser sig som dér kun på smal skærm
+  customElements.define("ha-menu-button", class extends HTMLElement {
+    set hass(_) {}
+    set narrow(v) { (this.shadowRoot || this.attachShadow({ mode: "open" })).innerHTML = v
+      ? `<button aria-label="Menu" onclick="console.log('menu')" style="all:unset;display:grid;place-items:center;width:48px;height:48px;border-radius:50%;cursor:pointer;font-size:22px">☰</button>` : ""; }
+  });
+  // Opdigtede data – samme form som sensor.phome_aula. Adressen vælger: #lys, #tema=hav, #boern=1|2|3|skole (fx #lys&tema=hav&boern=3)
+  const valg = Object.fromEntries(location.hash.slice(1).split("&").filter(Boolean).map((x) => x.split("=").concat("lys").slice(0, 2)));
+  valg.boern = valg.boern || "2";
+  if (valg.lys) document.body.classList.add("lys");
+  for (const f of document.querySelectorAll("select")) {
+    f.value = valg[f.id] || f.value;
+    f.onchange = () => { location.hash = [...document.querySelectorAll("select")].filter((x) => x.value).map((x) => x.id === "lys" ? "lys" : x.id + "=" + x.value).join("&"); location.reload(); };
+  }
   const nu = new Date(), d = (n) => { const x = new Date(nu); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); };
   const t = (timer) => new Date(nu.getTime() - timer * 36e5).toISOString();
+  const navne = { 1: ["Ida"], 2: ["Ida", "Bo"], 3: ["Ida", "Bo", "Liv"], skole: ["Bo"] }[valg.boern];
+  const kun = (o) => Object.fromEntries(Object.entries(o).filter(([k]) => navne.includes(k)));
+  const dage = (ind, ud, fri) => [0, 1, 2, 3, 4, 5, 6].map((i) => ({ dato: d(i), ind: i === fri ? "" : ind, ud: i === fri ? "" : ud, ferie: i === fri }));
   const attr = {
+    // Ida går i børnehave, Bo i 2.A med SFO (komme/gå), Liv i 5.B uden komme/gå (status n/a → intet statuskort)
     boern: [{ fornavn: "Ida", institution: "Solsikken", gruppe: "Mariehønen", status: "Kommet", ind: "07:30", ud: null },
-            { fornavn: "Bo", institution: "Skovskolen", gruppe: "2.A", status: "Gået", ind: "08:00", ud: "13:45" }],
+            { fornavn: "Bo", institution: "Skovskolen", gruppe: "2.A", status: "Gået", ind: "08:00", ud: "13:45" },
+            { fornavn: "Liv", institution: "Skovskolen", gruppe: "5.B", status: "n/a", ind: null, ud: null }].filter((b) => navne.includes(b.fornavn)),
     besked: { emne: "Juleklip <script>alert(1)<\/script>", afsender: "Pædagog A", tekst: "Husk at tage en saks med i morgen. <b>Tak!</b>" },
     seneste: { afsender: "Pædagog B", emne: "Skovtur", resume: "Skovtur i morgen 9–13. Pak madpakke og drikkedunk.", tid: t(3) },
     resume: { dato: d(0), tekst: "Ida har klippet julepynt og været på legepladsen i sneen. Bo har haft matematik med terninger.",
               husk: "Tilmeld juleafslutning inden fredag", tilstede: "Ida kom kl. 07.30 og er der stadig.", opslag: 2, billeder: 5 },
     aftaler: [{ dato: d(0), tid: "Hele dagen", navn: "Ida · Nissedag", medbring: "" },
               { dato: d(1), tid: "09.00", navn: "Skovtur", medbring: "Madpakke og drikkedunk" },
-              { dato: d(2), tid: "Hele dagen", navn: "Svømning", medbring: "" },
-              { dato: d(4), tid: "Hele dagen", navn: "Lukkedag", medbring: "" }],
+              { dato: d(1), tid: "Hele dagen", navn: "Svømning", medbring: "" },
+              { dato: d(3), tid: "10.00", navn: "Juleafslutning", medbring: "" }],
     samtaler: [{ dato: d(5), tid: "14.00", navn: "Forældresamtale" }],
     opslag: [{ titel: "Juleklip", tekst: "I dag har vi klippet julepynt og spist risengrød.", tid: t(2), afsender: "Pædagog A", gruppe: "Mariehønen", slags: "gruppe", billeder: 4 },
              { titel: "Lukkedag 23/12", tekst: "Husk at institutionen er lukket.", tid: t(20), afsender: "Leder", gruppe: "Solsikken - alle", slags: "institution", billeder: 0 },
              { titel: "Tilmelding til SFO", tekst: "Frist fredag.", tid: t(26), afsender: "Kommunen", gruppe: "Dagtilbud", slags: "andet", billeder: 0 }],
-    tider: { Ida: [0, 1, 2, 3, 4, 5, 6].map((i) => ({ dato: d(i), ind: i === 3 ? "" : "08:00", ud: i === 3 ? "" : "16:25", ferie: i === 3 })) },
+    tider: kun({ Ida: dage("08:00", "16:25", 4), Bo: dage("07:45", "15:00", 3), Liv: [] }),
     ferie: [{ id: 1, barn: "Ida", titel: "Dagene op til jul", fra: d(9), til: d(11), frist: d(3), mangler: true, note: "Kære forældre <b>svar venligst</b>" },
-            { id: 2, barn: "Ida", titel: "Julen – lukkedage", fra: d(16), til: d(19), frist: d(-5), mangler: false, note: "" }],
-    lukket: [{ kode: "X", fra: d(5), til: d(5), titel: "Personaledag" }],
-    skole: { Bo: { skolemad: "Lasagne", opgaver: [{ titel: "Læs side 10–12", dato: d(1), fag: "Dansk", indhold: "" }],
-                   huskeliste: "Idrætstøj torsdag", ugeplan: "Mandag: idræt\nTirsdag: musik", ugeplan_naeste: "Mandag: tur til skoven" } },
+            { id: 2, barn: "Ida", titel: "Julen – lukkedage", fra: d(16), til: d(19), frist: d(-5), mangler: false, note: "" },
+            { id: 3, barn: "Bo", titel: "Juleferie i SFO", fra: d(9), til: d(18), frist: d(4), mangler: true, note: "" }].filter((f) => navne.includes(f.barn)),
+    lukket: [{ kode: "X", fra: d(2), til: d(2), titel: "Personaledag" }],
+    // De næste 14 dage, der ikke er almindelige hverdage (weekend efter den rigtige ugedag; resten opdigtet)
+    fridage: Array.from({ length: 14 }, (_, i) => ({ dato: d(i), ...({ 2: { navn: "Personaledag", slags: "lukket" }, 3: { navn: "Juleaften", slags: "tjek" },
+      4: { navn: "Juledag", slags: "helligdag" }, 5: { navn: "2. juledag", slags: "helligdag" } }[i]
+      || ([0, 6].includes(new Date(d(i) + "T12:00").getDay()) ? { navn: "", slags: "weekend" } : {})) })).filter((f) => f.slags),
+    skole: kun({ Bo: { skolemad: "Lasagne", opgaver: [{ titel: "Læs side 10–12", dato: d(1), fag: "Dansk", indhold: "" }],
+                       huskeliste: "Idrætstøj torsdag", ugeplan: "Mandag: idræt\nTirsdag: musik", ugeplan_naeste: "Mandag: tur til skoven" },
+                 Liv: { skolemad: "", opgaver: [{ titel: "Brøker, opgave 4–9", dato: d(1), fag: "Matematik", indhold: "" }, { titel: "Aflever boganmeldelse", dato: d(3), fag: "Dansk", indhold: "" }],
+                        huskeliste: "", ugeplan: "Onsdag: svømning\nTorsdag: juleklip", ugeplan_naeste: "" } }),
     uge: { dato: d(-1), tekst: "Bo har idræt torsdag og dansklektier til tirsdag.", husk: "Idrætstøj torsdag" },
-    indstillinger: { skygge: true, ai: true, kalender: "calendar.familie", resume: true, resume_tid: "15:30", ai_fejl: "",
+    indstillinger: { skygge: true, ai: true, kalender: "calendar.familie", resume: true, resume_tid: "15:30", ai_fejl: "", tema: valg.tema,
                      funktioner: ["beskeder", "opslag", "resume", "fremmoede", "afhentning", "ferie", "skole"] },
   };
   const el = document.querySelector("phome-aula-panel");
-  el.hass = { states: { "sensor.phome_aula": { state: "4", last_updated: nu.toISOString(), attributes: attr } },
+  const smal = matchMedia("(max-width: 870px)");  // samme grænse som HA's narrow
+  el.narrow = smal.matches; smal.onchange = () => { el.narrow = smal.matches; };
+  el.hass = { states: { "sensor.phome_aula": { state: "4", last_updated: nu.toISOString(), attributes: attr } }, themes: { darkMode: !valg.lys },
               callService: async (...a) => { console.log("kald", a); await new Promise((r) => setTimeout(r, 300)); } };
 </script>
 </body></html>

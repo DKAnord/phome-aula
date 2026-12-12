@@ -19,8 +19,10 @@ CONF_FUNKTIONER = "funktioner"  # de funktioner, familien vil have (resten er sl
 # beskeder: AI læser nye beskeder · opslag: vigtige opslag · resume: dagens resumé · fremmoede: komme/gå og planlagte tider
 # afhentning: afhentningsvagt · ferie: ferieanmodninger og lukkedage · skole: ugeplan, lektier, huskeliste, skolemad + ugens overblik
 # synk: kopiér Aula-kalendrene (standard fra – CalDAV-kalendere kan ikke slettes i fra HA) · foedselsdage: fødselsdage i kalenderen
-FUNKTIONER = ("beskeder", "opslag", "resume", "fremmoede", "afhentning", "ferie", "skole", "synk", "foedselsdage")
+FUNKTIONER = ("beskeder", "opslag", "resume", "fremmoede", "afhentning", "ferie", "skole", "helligdage", "synk", "foedselsdage")
 STANDARD_FUNKTIONER = [f for f in FUNKTIONER if f != "synk"]
+CONF_TEMA = "tema"
+TEMAER = ("taskehuset", "solnedgang", "hav")  # panelets farvetemaer; første er standard
 CONF_SKYGGE = "skygge"  # True: læser og viser alt, men sender ingen beskeder og skriver intet i kalenderen
 
 STANDARD_RESUME_TID = "15:30:00"
@@ -28,6 +30,7 @@ RESUME_SENEST = (17, 30)  # herefter sendes resuméet, også uden opslag
 RESUME_SLUT = 19  # ingen resumé efter kl. 19
 OPSLAG_FRA, OPSLAG_TIL = 6, 20  # opslag hentes hvert 20. minut i dette tidsrum
 VED_MINUTTER = 45  # en voksen skal have været ved institutionen inden for så mange minutter før barnet stemples ud
+FRIDAG_KL = 18  # dagen før en lukkedag/helligdag og søndag (næste uge): besked kl. 18
 UGE_OVERBLIK = (6, 18)  # søndag kl. 18: ugens overblik (skole)
 FERIE_VARSEL_DAGE = 2  # påmindelse igen så mange dage før svarfristen
 GAAET = "Gået"  # Aula-integrationens tilstand, når barnet er hentet

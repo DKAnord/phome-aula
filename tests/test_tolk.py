@@ -118,4 +118,29 @@ kl = tolk.events(json.dumps([{"titel": "A", "dato": "2026-12-15", "start": "8:00
                              {"titel": "B", "dato": "2026-12-15", "start": "08:00:00"}, {"titel": "C", "dato": "2026-12-13"}]), B1, D, True)
 assert [(x["titel"], x["start"], x["slut"], x["hele_dagen"]) for x in kl] == [("A", "08:00", "", False), ("B", "08:00", "", False)], kl
 assert tolk.kalender_data(kl[0], "x")["end_date_time"] == "2026-12-15 09:00:00"
+# --- helligdage og lukkedage ---
+from datetime import date as _d
+assert tolk.paaske(2026) == _d(2026, 4, 5) and tolk.paaske(2027) == _d(2027, 3, 28) and tolk.paaske(2024) == _d(2024, 3, 31)
+h = tolk.helligdage(2026)
+assert h[_d(2026, 5, 14)] == ("Kristi himmelfartsdag", "helligdag") and h[_d(2026, 5, 15)][1] == "tjek" and h[_d(2026, 12, 24)][1] == "tjek"
+assert _d(2026, 5, 1) not in h  # store bededag/1. maj er ikke helligdage
+fd = {f["dato"]: f for f in tolk.fridage(_d(2026, 12, 21), 14, [{"kode": "K", "fra": "2026-12-23", "til": "2026-12-23", "titel": "Lukket"}])}
+assert fd["2026-12-23"]["slags"] == "lukket" and fd["2026-12-24"] == {"dato": "2026-12-24", "navn": "Juleaften", "slags": "tjek"}
+assert fd["2026-12-25"]["slags"] == "helligdag" and fd["2026-12-27"]["slags"] == "tjek" and "2026-12-22" not in fd
+assert fd["2026-12-26"]["navn"] == "2. juledag"  # helligdag i weekend vises med navn
+assert tolk.fridag_tekst(fd["2026-12-24"]) == "24.12 Juleaften (tjek om der er åbent)"
+# dagen før: kun når i dag er en almindelig hverdag; stræk uden weekender
+b = tolk.fridag_beskeder(_d(2026, 12, 22), [{"kode": "K", "fra": "2026-12-23", "til": "2026-12-23", "titel": "Lukket"}])
+assert b[0][0] == "i_morgen" and [f["dato"] for f in b[0][1]][:3] == ["2026-12-23", "2026-12-24", "2026-12-25"], b
+assert all(f["slags"] != "weekend" for f in b[0][1])
+assert tolk.fridag_beskeder(_d(2026, 12, 23), []) and tolk.fridag_beskeder(_d(2026, 12, 24), []) == []  # midt i strækket: ingen ny besked
+assert tolk.fridag_beskeder(_d(2026, 5, 13), [])[0][1][0]["navn"] == "Kristi himmelfartsdag"
+assert tolk.fridag_beskeder(_d(2026, 5, 12), []) == []  # almindelig hverdag før almindelig hverdag
+assert tolk.fridag_beskeder(_d(2026, 5, 15), []) == []  # fredag efter himmelfart: i dag er selv en fridag
+s = tolk.fridag_beskeder(_d(2026, 5, 10), [])  # søndag: næste uge
+assert s == [("naeste_uge", [{"dato": "2026-05-14", "navn": "Kristi himmelfartsdag", "slags": "helligdag"},
+                             {"dato": "2026-05-15", "navn": "Fredag efter Kristi himmelfart", "slags": "tjek"}])], s
+assert tolk.fridag_beskeder(_d(2026, 5, 17), []) == []  # søndag uden fridage næste uge (2. pinse er mandag 25/5)
+assert tolk.fridag_beskeder(_d(2026, 5, 24), [])[0][1][0]["navn"] == "2. pinsedag"  # mandags-helligdag nævnes søndag
+
 print("test_tolk: ok")

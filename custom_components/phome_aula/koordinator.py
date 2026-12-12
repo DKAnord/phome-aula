@@ -20,7 +20,7 @@ from . import prompt, sted, tolk
 from .const import (
     AULA, BESKED_SENSOR, CONF_AFHENTERE, CONF_AI, CONF_BOERN, CONF_FUNKTIONER, CONF_IGNORER, CONF_KALENDER, CONF_NOTIFY, CONF_PERSONER,
     CONF_RESUME_TID, CONF_SKYGGE, CONF_STEDER, CONF_VOKSNE, DOMAIN, FERIE_VARSEL_DAGE, GAAET, OPSLAG_FRA, OPSLAG_TIL, RESUME_SENEST,
-    RESUME_SLUT, STANDARD_FUNKTIONER, STANDARD_RESUME_TID, UGE_OVERBLIK, VED_MINUTTER,
+    FRIDAG_KL, RESUME_SLUT, STANDARD_FUNKTIONER, STANDARD_RESUME_TID, UGE_OVERBLIK, VED_MINUTTER,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -384,10 +384,25 @@ class Aula:
             if (r := await self._api(f"?method=presence.getVacationRegistrationsByChildren&{ids}")) is not None:
                 self.v["ferie"] = tolk.ferie(r, i_dag)
                 self.v["ferie_hentet"] = True
+        if self.har("ferie") or self.har("helligdage"):
             koder = sorted({b["kode"] for b in self.boern if b.get("kode")})
             if koder and (r := await self._api("?method=presence.getClosedDays&" + "&".join(f"institutionCodes[]={k}" for k in koder))) is not None:
                 self.v["lukket"] = tolk.lukkedage(r, i_dag)
         self.meld()
+
+    async def fridag_beskeder(self, i_dag) -> None:
+        """Kl. 18: dagen før en lukkedag/helligdag, og søndag for næste uge."""
+        steder = " og ".join(sorted({b["institution"] for b in self.boern}))
+        for slags, dage in tolk.fridag_beskeder(i_dag, self.v.get("lukket", [])):
+            linjer = "\n".join(tolk.fridag_tekst(f) for f in dage[:8])
+            if slags == "i_morgen":
+                f = dage[0]
+                start = {"lukket": f"I morgen: {f['navn']} – {steder} har lukket ifølge Aula.",
+                         "helligdag": f"I morgen: {f['navn']} – {steder} holder sandsynligvis lukket.",
+                         "tjek": f"I morgen: {f['navn']} – mange holder lukket eller har nødpasning. Tjek i Aula, om {steder} har åbent."}[f["slags"]]
+                await self._send("Aula · Husk i morgen", start + (f"\n{linjer}" if len(dage) > 1 else ""), tag="aula_fridag")
+            else:
+                await self._send("Aula · Næste uge", f"Dage, hvor {steder} kan være lukket:\n{linjer}", tag="aula_fridag_uge")
 
     async def ferie_paamindelser(self) -> None:
         """Besked om en ny ferieanmodning, der mangler svar – og igen kort før svarfristen."""
@@ -509,7 +524,9 @@ class Aula:
         try:
             if m % 20 == 0 and OPSLAG_FRA <= nu.hour < OPSLAG_TIL and self.har("opslag"):
                 await self.hent_opslag()
-            if m == 5 and nu.hour in (6, 9, 12, 15, 18) and (self.har("fremmoede") or self.har("ferie")):
+            if (nu.hour, m) == (FRIDAG_KL, 0) and self.har("helligdage"):
+                await self.fridag_beskeder(nu.date())
+            if m == 5 and nu.hour in (6, 9, 12, 15, 18) and (self.har("fremmoede") or self.har("ferie") or self.har("helligdage")):
                 await self.hent_fremmoede()
                 if self.har("ferie") and nu.hour >= 9:
                     await self.ferie_paamindelser()

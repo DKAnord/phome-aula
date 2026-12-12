@@ -1,3 +1,8 @@
+<p align="center"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="custom_components/phome_aula/brand/dark_logo@2x.png">
+  <img src="custom_components/phome_aula/brand/logo@2x.png" alt="PHome Aula" width="420">
+</picture></p>
+
 <p align="center"><b>PHome Aula – familiens Aula i Home Assistant: beskeder læst for jer, aftaler i kalenderen, dagens resumé og tryg afhentning.</b><br>
 <i>Aula companion for Home Assistant (Danish schools and day care). English summary at the bottom.</i></p>
 
@@ -9,6 +14,8 @@
 PHome Aula bygger oven på [Aula-integrationen](https://github.com/scaarup/aula), som henter jeres data fra Aula. PHome Aula
 læser de nye beskeder og opslag, finder det, I skal gøre eller huske, skriver aktiviteter i jeres kalender og sender en kort besked
 til jeres telefoner. I sidepanelet **Aula** ser I børnenes dag, hvad der skal i tasken, ugen og de seneste opslag.
+
+<p align="center"><img src="docs/billeder/guide/10-panel-hele.png" alt="Sidepanelet Aula (opdigtede børn)" width="720"></p>
 
 ## Det kan den
 
@@ -26,8 +33,13 @@ Til både dagtilbud og skole. Under **Funktioner** vælger I selv, hvad der skal
 - **Komme/gå** – status lige nu og de planlagte komme- og hentetider for ugen.
 - **Ferie og lukkedage** – institutionens ferieanmodninger ("Dagene op til jul") med svarfrist og status (besvaret/mangler svar) og
   lukkedage. Mangler I at svare, får I en besked – og igen to dage før fristen. Selve svaret giver I i Aula.
+- **Helligdage og lukkedage** – besked kl. 18 dagen før en helligdag eller lukkedag ("I morgen: Kristi himmelfartsdag – børnehaven
+  holder sandsynligvis lukket") og søndag for næste uge. Dage, hvor mange holder lukket eller har nødpasning (juleaften, mellem jul og
+  nytår, grundlovsdag, fredag efter Kristi himmelfart), får et "tjek om der er åbent". Aulas egne lukkedage går forrest. Ingen
+  beskeder i weekenden.
 - **Skole** – ugeplan, lektier/opgaver (Min Uddannelse), huskeliste og dagens skolemad, når skolen bruger dem – og et kort
   **ugens overblik** med AI søndag kl. 18.
+- **Farvetema** – vælg mellem tre farvetemaer til sidepanelet (Taskehuset, Solnedgang, Hav).
 - **Kopiér Aula-kalendrene** – skema, ugeplan og samtaler kopieres til jeres kalender (store skemaer springes over). Standard fra.
 - **Fødselsdage** – fødselsdage fra Aula i kalenderen (kan slås fra).
 - **Tryg afhentning** – advarsel, hvis Aula siger, at barnet gik med en, der ikke står på jeres liste, eller hvis barnet stemples

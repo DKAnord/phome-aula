@@ -14,7 +14,7 @@ from homeassistant.helpers import selector as sel
 from . import sted, tolk
 from .const import (
     AULA, CONF_AFHENTERE, CONF_AI, CONF_BOERN, CONF_FUNKTIONER, CONF_IGNORER, CONF_KALENDER, CONF_NOTIFY, CONF_PERSONER, CONF_RESUME_TID,
-    CONF_SKYGGE, CONF_STEDER, CONF_VOKSNE, DOMAIN, FUNKTIONER, STANDARD_FUNKTIONER, STANDARD_RESUME_TID,
+    CONF_SKYGGE, CONF_STEDER, CONF_TEMA, CONF_VOKSNE, DOMAIN, TEMAER, FUNKTIONER, STANDARD_FUNKTIONER, STANDARD_RESUME_TID,
 )
 
 
@@ -45,6 +45,8 @@ def _schema(hass: HomeAssistant, boern: list[dict], d: dict) -> vol.Schema:
         valgfri(CONF_IGNORER): sel.TextSelector(),
         valgfri(CONF_AFHENTERE): sel.TextSelector(),
         valgfri(CONF_PERSONER): sel.EntitySelector(sel.EntitySelectorConfig(domain="person", multiple=True)),
+        vol.Required(CONF_TEMA, default=d.get(CONF_TEMA, TEMAER[0])): sel.SelectSelector(sel.SelectSelectorConfig(
+            options=list(TEMAER), translation_key="tema", mode=sel.SelectSelectorMode.LIST)),
         vol.Required(CONF_SKYGGE, default=d.get(CONF_SKYGGE, True)): sel.BooleanSelector(),
     })
 

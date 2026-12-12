@@ -4,8 +4,8 @@ from pathlib import Path
 
 MAPPE = Path(__file__).resolve().parent.parent / "custom_components" / "phome_aula"
 
-FELTER = ["boern", "funktioner", "notify", "kalender", "ai_task", "resume_tid", "ignorer", "afhentere", "personer", "skygge"]
-FUNK = ["beskeder", "opslag", "resume", "fremmoede", "afhentning", "ferie", "skole", "synk", "foedselsdage"]
+FELTER = ["boern", "funktioner", "notify", "kalender", "ai_task", "resume_tid", "ignorer", "afhentere", "personer", "tema", "skygge"]
+FUNK = ["beskeder", "opslag", "resume", "fremmoede", "afhentning", "ferie", "skole", "helligdage", "synk", "foedselsdage"]
 
 T = {
     "en": {
@@ -23,6 +23,7 @@ T = {
             "ignorer": ("Ignore senders", "Comma separated. Messages from senders containing one of these (e.g. your own names) are not handled."),
             "afhentere": ("Allowed to pick up", "Optional, comma separated. Alert if Aula says a child left with someone else (part of name is enough)."),
             "personer": ("Persons who pick up", "Optional, for the pick-up guard. Empty = all persons in Home Assistant."),
+            "tema": ("Colour theme", "The colours of the Aula panel."),
             "skygge": ("Shadow mode", "Read and show everything, but send nothing and write nothing to calendars."),
         },
         "abort": {
@@ -42,6 +43,7 @@ T = {
             "ferie": "Holidays and closed days: vacation requests with reminder before the answer deadline",
             "skole": "School: weekly plan, homework, reminder list, school meal + weekly overview on Sundays (AI)",
             "synk": "Copy Aula calendars (schedule, weekly plan, meetings) to your calendar - some calendars (e.g. iCloud) cannot be cleaned from Home Assistant",
+            "helligdage": "Public holidays and closed days: message the day before and on Sunday for next week (weekends are skipped)",
             "foedselsdage": "Birthdays in the calendar",
         },
         "steder": ("Where is the institution?", "We looked up {institutioner} on OpenStreetMap. Check the pin on the map and move it if needed. "
@@ -49,6 +51,7 @@ T = {
         "sensor": "Aula",
         "ikke_klar": "PHome Aula is not set up or not started.",
         "aula_mangler_ex": "The Aula integration is not started yet.",
+        "temaer": {"taskehuset": "Taskehuset (blue and green, like the logo)", "solnedgang": "Sunset (warm coral and apricot)", "hav": "Sea (petrol and turquoise)"},
         "tjenester": {
             "dagens_resume": ("Daily summary now", "Make and send today's summary now.", {"proev": ("Test only", "Make it but send nothing.")}),
             "synk_kalendere": ("Copy Aula calendars", "Copy missing Aula calendar entries to the calendar now.",
@@ -75,6 +78,7 @@ T = {
             "ignorer": ("Spring afsendere over", "Adskilt med komma. Beskeder fra afsendere, der indeholder et af navnene (fx jeres egne), behandles ikke."),
             "afhentere": ("Må hente", "Valgfri, adskilt med komma. Advarsel, hvis Aula siger, at et barn gik med en anden (en del af navnet er nok)."),
             "personer": ("Personer, der henter", "Valgfri, til afhentningsvagten. Tom = alle personer i Home Assistant."),
+            "tema": ("Farvetema", "Farverne i sidepanelet Aula."),
             "skygge": ("Skyggetilstand", "Læs og vis alt, men send intet og skriv intet i kalendere."),
         },
         "abort": {
@@ -94,6 +98,7 @@ T = {
             "ferie": "Ferie og lukkedage: ferieanmodninger med påmindelse før svarfristen",
             "skole": "Skole: ugeplan, lektier, huskeliste, skolemad + ugens overblik om søndagen (AI)",
             "synk": "Kopiér Aula-kalendrene (skema, ugeplan, samtaler) til jeres kalender – nogle kalendere (fx iCloud) kan ikke ryddes fra Home Assistant",
+            "helligdage": "Helligdage og lukkedage: besked dagen før og søndag for næste uge (weekender springes over)",
             "foedselsdage": "Fødselsdage i kalenderen",
         },
         "steder": ("Hvor ligger institutionen?", "Vi har slået {institutioner} op i OpenStreetMap. Tjek nålen på kortet, og flyt den, hvis den "
@@ -101,6 +106,7 @@ T = {
         "sensor": "Aula",
         "ikke_klar": "PHome Aula er ikke sat op eller ikke startet.",
         "aula_mangler_ex": "Aula-integrationen er ikke startet endnu.",
+        "temaer": {"taskehuset": "Taskehuset (blå og grøn som logoet)", "solnedgang": "Solnedgang (varm koral og abrikos)", "hav": "Hav (petrol og turkis)"},
         "tjenester": {
             "dagens_resume": ("Dagens resumé nu", "Lav og send dagens resumé nu.", {"proev": ("Kun prøve", "Lav det, men send intet.")}),
             "synk_kalendere": ("Kopiér Aula-kalendrene", "Kopiér manglende Aula-aftaler til kalenderen nu.",
@@ -123,7 +129,7 @@ def byg(t: dict) -> dict:
         "config": {"step": {"user": trin, "steder": steder}, "abort": t["abort"], "error": t["fejl"]},
         "options": {"step": {"init": {"title": t["titel"], "data": felter, "data_description": hjaelp}, "steder": steder}, "error": t["fejl"]},
         "entity": {"sensor": {"status": {"name": t["sensor"]}}},
-        "selector": {"funktioner": {"options": {k: t["funk"][k] for k in FUNK}}},
+        "selector": {"funktioner": {"options": {k: t["funk"][k] for k in FUNK}}, "tema": {"options": t["temaer"]}},
         "exceptions": {"ikke_klar": {"message": t["ikke_klar"]}, "aula_mangler": {"message": t["aula_mangler_ex"]}},
         "services": {k: {"name": n, "description": b, "fields": {f: {"name": fn, "description": fb} for f, (fn, fb) in fl.items()}}
                      for k, (n, b, fl) in t["tjenester"].items()},

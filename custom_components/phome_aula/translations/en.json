@@ -14,6 +14,7 @@
           "ignorer": "Ignore senders",
           "afhentere": "Allowed to pick up",
           "personer": "Persons who pick up",
+          "tema": "Colour theme",
           "skygge": "Shadow mode"
         },
         "data_description": {
@@ -26,6 +27,7 @@
           "ignorer": "Comma separated. Messages from senders containing one of these (e.g. your own names) are not handled.",
           "afhentere": "Optional, comma separated. Alert if Aula says a child left with someone else (part of name is enough).",
           "personer": "Optional, for the pick-up guard. Empty = all persons in Home Assistant.",
+          "tema": "The colours of the Aula panel.",
           "skygge": "Read and show everything, but send nothing and write nothing to calendars."
         }
       },
@@ -59,6 +61,7 @@
           "ignorer": "Ignore senders",
           "afhentere": "Allowed to pick up",
           "personer": "Persons who pick up",
+          "tema": "Colour theme",
           "skygge": "Shadow mode"
         },
         "data_description": {
@@ -71,6 +74,7 @@
           "ignorer": "Comma separated. Messages from senders containing one of these (e.g. your own names) are not handled.",
           "afhentere": "Optional, comma separated. Alert if Aula says a child left with someone else (part of name is enough).",
           "personer": "Optional, for the pick-up guard. Empty = all persons in Home Assistant.",
+          "tema": "The colours of the Aula panel.",
           "skygge": "Read and show everything, but send nothing and write nothing to calendars."
         }
       },
@@ -100,8 +104,16 @@
         "afhentning": "Pick-up guard: alert on an unknown pick-up person, or check-out while none of you were there",
         "ferie": "Holidays and closed days: vacation requests with reminder before the answer deadline",
         "skole": "School: weekly plan, homework, reminder list, school meal + weekly overview on Sundays (AI)",
+        "helligdage": "Public holidays and closed days: message the day before and on Sunday for next week (weekends are skipped)",
         "synk": "Copy Aula calendars (schedule, weekly plan, meetings) to your calendar - some calendars (e.g. iCloud) cannot be cleaned from Home Assistant",
         "foedselsdage": "Birthdays in the calendar"
+      }
+    },
+    "tema": {
+      "options": {
+        "taskehuset": "Taskehuset (blue and green, like the logo)",
+        "solnedgang": "Sunset (warm coral and apricot)",
+        "hav": "Sea (petrol and turquoise)"
       }
     }
   },

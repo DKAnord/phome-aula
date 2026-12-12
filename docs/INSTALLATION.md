@@ -1,3 +1,5 @@
+<p align="center"><img src="../custom_components/phome_aula/brand/icon@2x.png" alt="PHome Aula" width="120"></p>
+
 # Installationsguide – PHome Aula
 
 Guiden tager dig fra en tom Home Assistant til PHome Aula med børn, telefoner og sidepanel. Regn med 15–20 minutter.
@@ -109,6 +111,7 @@ resumé og ugens overblik. PHome Aula virker med enhver AI-integration, der give
 | **Komme/gå** | Status lige nu og de planlagte komme- og hentetider. |
 | **Afhentningsvagt** | Advarsel, hvis barnet gik med en, der ikke står på jeres liste, eller stemples ud, mens ingen af jer var der. |
 | **Ferie og lukkedage** | Ferieanmodninger med påmindelse før svarfristen. Selve svaret giver I i Aula. |
+| **Helligdage og lukkedage** | Besked kl. 18 dagen før en helligdag eller lukkedag og søndag for næste uge. "Tjek om der er åbent" på dage, hvor mange holder lukket. |
 | **Skole** | Ugeplan, lektier, huskeliste, skolemad og ugens overblik søndag kl. 18. |
 | **Kopiér Aula-kalendrene** | Skema, ugeplan og samtaler kopieres til jeres kalender. Standard **fra** – nogle kalendere (fx iCloud) kan ikke ryddes igen fra Home Assistant. |
 | **Fødselsdage** | Fødselsdage fra Aula i kalenderen. |
@@ -120,6 +123,7 @@ Funktioner, institutionen ikke bruger, viser bare intet.
    - **Spring afsendere over** – fx jeres egne navne, så jeres egne beskeder ikke behandles. Udfyldt på forhånd.
    - **Må hente** – navne på dem, der må hente (fx "morfar"). En del af navnet er nok.
    - **Personer, der henter** – de personer i Home Assistant, afhentningsvagten holder øje med. Tom = alle.
+   - **Farvetema** – farverne i sidepanelet (Taskehuset, Solnedgang eller Hav).
    - **Skyggetilstand** – lad den være slået til indtil videre (afsnit 8).
 
    Tryk **Indsend** (eller **Næste**).
