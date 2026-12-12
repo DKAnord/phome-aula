@@ -11,8 +11,10 @@ UD.mkdir(parents=True, exist_ok=True)
 BILLEDER = [  # navn, hash, bredde, højde, skala
     ("taskehuset-lys", "lys&tema=taskehuset&boern=3", 1100, 1330, 1),
     ("taskehuset-moerk", "tema=taskehuset&boern=3", 1100, 1330, 1),
+    ("solnedgang-lys", "lys&tema=solnedgang&boern=3", 1100, 1330, 1),
     ("solnedgang-moerk", "tema=solnedgang&boern=3", 1100, 1330, 1),
     ("hav-lys", "lys&tema=hav&boern=3", 1100, 1330, 1),
+    ("hav-moerk", "tema=hav&boern=3", 1100, 1330, 1),
     ("mobil-moerk-1barn", "tema=taskehuset&boern=1", 390, 844, 2),
     ("mobil-lys-3boern", "lys&tema=hav&boern=3", 390, 844, 2),
 ]

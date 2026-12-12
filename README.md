@@ -54,11 +54,11 @@ Til både dagtilbud og skole. Under **Funktioner** vælger I selv, hvad der skal
 Sidepanelet følger jeres Home Assistant-tema (lyst eller mørkt). Farvetemaet vælges under Indstillinger → PHome Aula.
 Hvert barn har sin egen farve overalt. Billederne viser opdigtede børn.
 
-| Taskehuset · lyst | Taskehuset · mørkt |
-|---|---|
-| <img src="docs/billeder/design/taskehuset-lys.png" alt="Taskehuset, lyst tema" width="420"> | <img src="docs/billeder/design/taskehuset-moerk.png" alt="Taskehuset, mørkt tema" width="420"> |
-| **Solnedgang · mørkt** | **Hav · lyst** |
-| <img src="docs/billeder/design/solnedgang-moerk.png" alt="Solnedgang, mørkt tema" width="420"> | <img src="docs/billeder/design/hav-lys.png" alt="Hav, lyst tema" width="420"> |
+| Tema | Lyst | Mørkt |
+|---|---|---|
+| **Taskehuset** | <img src="docs/billeder/design/taskehuset-lys.png" alt="Taskehuset, lyst tema" width="380"> | <img src="docs/billeder/design/taskehuset-moerk.png" alt="Taskehuset, mørkt tema" width="380"> |
+| **Solnedgang** | <img src="docs/billeder/design/solnedgang-lys.png" alt="Solnedgang, lyst tema" width="380"> | <img src="docs/billeder/design/solnedgang-moerk.png" alt="Solnedgang, mørkt tema" width="380"> |
+| **Hav** | <img src="docs/billeder/design/hav-lys.png" alt="Hav, lyst tema" width="380"> | <img src="docs/billeder/design/hav-moerk.png" alt="Hav, mørkt tema" width="380"> |
 
 | Telefon · ét barn | Telefon · flere børn |
 |---|---|
