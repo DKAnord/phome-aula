@@ -135,6 +135,11 @@ opslag), lokalt i Home Assistant.
 
 ---
 
+## Tak
+
+Stor tak til [scaarup](https://github.com/scaarup) for [Aula-integrationen](https://github.com/scaarup/aula). Den klarer
+MitID-login og al kontakt med Aula – PHome Aula ville ikke findes uden den. Brug gerne en stjerne på hans repo også.
+
 ## English summary
 
 PHome Aula is an unofficial companion for the [Aula integration](https://github.com/scaarup/aula) (Danish school and day-care
@@ -145,5 +150,5 @@ unexpected pick-ups. Every feature can be turned on or off. PHome Aula only read
 shows the day at a glance. Shadow mode is on by default (nothing is sent or written until you turn it off). Message texts are
 sent to the AI you choose – pick a local model if you prefer.
 
-**Requires** the [Aula integration](https://github.com/scaarup/aula) by scaarup (it handles the MitID login). Step-by-step guide with
+**Requires** the [Aula integration](https://github.com/scaarup/aula) by scaarup (it handles the MitID login) – big thanks to him. Step-by-step guide with
 pictures (Danish): [docs/INSTALLATION.md](docs/INSTALLATION.md).
