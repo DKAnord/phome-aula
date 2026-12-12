@@ -40,7 +40,7 @@ markeret med rødt.
 |---|---|
 | **Home Assistant** | 2026.11 eller nyere (Home Assistant OS, Container eller Core). |
 | **Aula-integrationen** | [scaarup/aula](https://github.com/scaarup/aula), logget ind som forælder med MitID. **Påkrævet** (afsnit 2). |
-| **En AI** (valgfrit) | En integration, der giver en *AI Task*-entitet (`ai_task.…`), fx Google Gemini, OpenAI eller en lokal model (Ollama). Uden AI får I kun korte beskeder om nye Aula-beskeder – ingen resuméer. |
+| **En AI** (valgfrit) | En integration, der giver en *AI Task*-entitet (`ai_task.…`), fx Google Gemini, OpenAI eller en lokal model (Ollama). Se [hvad der virker uden AI](../README.md#uden-ai). |
 | **Telefoner** (valgfrit) | Home Assistant-appen (Companion) på de telefoner, der skal have beskeder. Appens placering bruges også af afhentningsvagten. |
 | **En kalender** (valgfrit) | Fx *Lokal kalender*, Google eller CalDAV, hvis aktiviteter skal skrives i kalenderen. |
 

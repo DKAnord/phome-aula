@@ -53,9 +53,25 @@ Til både dagtilbud og skole. Under **Funktioner** vælger I selv, hvad der skal
 
 - Home Assistant 2026.11 eller nyere.
 - [Aula-integrationen](https://github.com/scaarup/aula), sat op og logget ind med MitID (forælder).
-- Valgfrit: en AI-integration med AI-opgaver (`ai_task`), fx Google Gemini, OpenAI eller en lokal model (Ollama). Uden AI får I kun
-  korte beskeder om nye Aula-beskeder.
-- Valgfrit: Home Assistant-appen på telefonerne (beskeder og placering til afhentningsvagten) og en kalender (aktiviteter).
+
+## Valgfrit
+
+- En AI-integration med AI-opgaver (`ai_task`), fx Google Gemini, OpenAI eller en lokal model (Ollama) – se [Uden AI](#uden-ai).
+- Home Assistant-appen på telefonerne (beskeder og placering til afhentningsvagten).
+- En kalender (aktiviteter fra Aula).
+
+## Uden AI
+
+AI er valgfri. Uden AI virker det meste stadig – kun det, der kræver, at en tekst bliver læst og forstået, falder bort:
+
+| Virker uden AI | Kræver AI |
+|---|---|
+| Sidepanelet med børnenes dag, ugen, ferie og lukkedage, skole og de seneste opslag | Resumé af nye beskeder og "hvad skal I gøre" |
+| Kort besked på telefonen om en ny Aula-besked (afsender og første linjer) | Aktiviteter fra beskeder skrevet i kalenderen |
+| Komme/gå og afhentningsvagten | Vigtige opslag sendt til telefonen |
+| Ferieanmodninger med påmindelse før svarfristen | Dagens resumé |
+| Helligdage og lukkedage | Ugens overblik (skole) om søndagen |
+| Kopiér Aula-kalendrene til jeres kalender | |
 
 ## Installation
 
