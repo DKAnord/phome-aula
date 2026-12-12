@@ -347,6 +347,11 @@ async def main():
     assert [f["titel"] for f in at["ferie"]] == ["Dagene op til jul"] and at["ferie"][0]["barn"] == "Ida"  # sommer er slut
     assert at["ferie"][0]["note"] == "Hej forældre"
     assert at["lukket"] == [{"kode": "T999", "fra": "2026-12-24", "til": "2026-12-24", "titel": "Juleaften"}], at["lukket"]
+    a.boern.append({"id": 99, "fornavn": "Bo", "institution": "Skolen", "kode": "S1"})  # to institutioner: lukkedagen får sit sted
+    await a.hent_fremmoede()
+    assert a.v["lukket"][0]["titel"] == "Juleaften (Solsikken)" and a.v["lukket"][0]["sted"] == "Solsikken", a.v["lukket"]
+    a.boern.pop()
+    await a.hent_fremmoede()
     await a.ferie_paamindelser()
     assert len(KALD["notify"]) == 2 and "Dagene op til jul" in KALD["notify"][0][1] and "18.12" in KALD["notify"][0][2], KALD["notify"]
     await a.ferie_paamindelser()
@@ -417,6 +422,9 @@ async def main():
     nulstil()
     await a.fridag_beskeder(_d(2026, 5, 12))
     assert not KALD["notify"]
+    nulstil()
+    await a.hent_fremmoede()  # kun helligdage slået til: lukkedage hentes, ferie og fremmøde ikke
+    assert a.v["lukket"] and not any("getVacation" in u or "getPresenceTemplates" in u for u in KALD["api"]), KALD["api"]
     a.meld()
     assert isinstance(hass.states.get("sensor.phome_aula").attributes["fridage"], list)
 

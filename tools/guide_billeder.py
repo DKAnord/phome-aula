@@ -69,6 +69,8 @@ async def main() -> None:
 
         # 2: søg PHome Aula
         await knap.click()
+        soeg = side.locator("dialog-add-integration-flow search-input, dialog-add-integration-flow ha-input-search").first
+        await soeg.wait_for(timeout=30000)  # listen over integrationer skal være hentet, før der skrives
         await side.wait_for_timeout(1500)
         await side.keyboard.type("PHome Aula", delay=40)
         fund = side.get_by_text("PHome Aula", exact=True).last

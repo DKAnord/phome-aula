@@ -343,7 +343,9 @@ def fridage(i_dag: date, dage: int, lukket: list[dict]) -> list[dict]:
         luk = next((x for x in lukket if x["fra"] <= iso <= x["til"]), None)
         hd = helligdage(d.year).get(d)
         if luk:
-            ud.append({"dato": iso, "navn": luk["titel"] if luk["titel"] != "Lukket" and not hd else (hd[0] if hd else "Lukket"), "slags": "lukket"})
+            navn = luk["titel"] if not hd or luk.get("sted") else hd[0]
+            ud.append({"dato": iso, "navn": navn if navn != "Lukket" else (hd[0] if hd else navn), "slags": "lukket"} | (
+                {"sted": luk["sted"]} if luk.get("sted") else {}))
         elif hd:
             ud.append({"dato": iso, "navn": hd[0], "slags": hd[1]})
         elif d.weekday() >= 5:

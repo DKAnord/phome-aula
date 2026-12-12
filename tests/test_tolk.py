@@ -128,6 +128,8 @@ fd = {f["dato"]: f for f in tolk.fridage(_d(2026, 12, 21), 14, [{"kode": "K", "f
 assert fd["2026-12-23"]["slags"] == "lukket" and fd["2026-12-24"] == {"dato": "2026-12-24", "navn": "Juleaften", "slags": "tjek"}
 assert fd["2026-12-25"]["slags"] == "helligdag" and fd["2026-12-27"]["slags"] == "tjek" and "2026-12-22" not in fd
 assert fd["2026-12-26"]["navn"] == "2. juledag"  # helligdag i weekend vises med navn
+to = tolk.fridage(_d(2026, 12, 21), 3, [{"kode": "K", "fra": "2026-12-22", "til": "2026-12-22", "titel": "Personaledag (Solsikken)", "sted": "Solsikken"}])
+assert to == [{"dato": "2026-12-22", "navn": "Personaledag (Solsikken)", "slags": "lukket", "sted": "Solsikken"}], to  # flere institutioner
 assert tolk.fridag_tekst(fd["2026-12-24"]) == "24.12 Juleaften (tjek om der er åbent)"
 # dagen før: kun når i dag er en almindelig hverdag; stræk uden weekender
 b = tolk.fridag_beskeder(_d(2026, 12, 22), [{"kode": "K", "fra": "2026-12-23", "til": "2026-12-23", "titel": "Lukket"}])

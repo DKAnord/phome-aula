@@ -388,6 +388,12 @@ class Aula:
             koder = sorted({b["kode"] for b in self.boern if b.get("kode")})
             if koder and (r := await self._api("?method=presence.getClosedDays&" + "&".join(f"institutionCodes[]={k}" for k in koder))) is not None:
                 self.v["lukket"] = tolk.lukkedage(r, i_dag)
+                sted = {b["kode"]: b["institution"] for b in self.boern if b.get("kode")}
+                if len(set(sted.values())) > 1:  # flere institutioner: sig hvilken, der holder lukket
+                    for x in self.v["lukket"]:
+                        if x["kode"] in sted:
+                            x["titel"] = f"{x['titel']} ({sted[x['kode']]})"
+                            x["sted"] = sted[x["kode"]]
         self.meld()
 
     async def fridag_beskeder(self, i_dag) -> None:
@@ -397,7 +403,7 @@ class Aula:
             linjer = "\n".join(tolk.fridag_tekst(f) for f in dage[:8])
             if slags == "i_morgen":
                 f = dage[0]
-                start = {"lukket": f"I morgen: {f['navn']} – {steder} har lukket ifølge Aula.",
+                start = {"lukket": f"I morgen: {f['navn']} – lukket ifølge Aula." if f.get("sted") else f"I morgen: {f['navn']} – {steder} har lukket ifølge Aula.",
                          "helligdag": f"I morgen: {f['navn']} – {steder} holder sandsynligvis lukket.",
                          "tjek": f"I morgen: {f['navn']} – mange holder lukket eller har nødpasning. Tjek i Aula, om {steder} har åbent."}[f["slags"]]
                 await self._send("Aula · Husk i morgen", start + (f"\n{linjer}" if len(dage) > 1 else ""), tag="aula_fridag")

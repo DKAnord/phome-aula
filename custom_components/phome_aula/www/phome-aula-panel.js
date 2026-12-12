@@ -169,6 +169,7 @@ h1{font-size:24px;line-height:1.15;margin:0;font-weight:800}
 .dag.i0 .n{padding:0 7px;border-radius:16px;text-align:center;background:var(--a);color:#fff;box-shadow:0 0 0 2px var(--kb)}
 .dag.luk{border-color:var(--adv);box-shadow:0 0 0 1px var(--adv) inset}
 .dag.we{border-style:dashed}.dag.we .n{font-weight:500;color:var(--mut)}
+.dag.i0.we .n{color:#fff;font-weight:700}
 .dag .a{font-size:12px;margin-top:4px;line-height:1.3;overflow-wrap:anywhere}
 .dag .a.m{--a:var(--a3);color:var(--t)}.dag .a.hel{color:var(--t);font-weight:700}
 .dag .a .ik{width:12px;height:12px;stroke-width:2.6;vertical-align:-1.5px}.dag .chip{max-width:none}.tid{white-space:nowrap}
