@@ -146,13 +146,18 @@ assert tolk.fridag_beskeder(_d(2026, 5, 17), []) == []  # søndag uden fridage n
 assert tolk.fridag_beskeder(_d(2026, 5, 24), [])[0][1][0]["navn"] == "2. pinsedag"  # mandags-helligdag nævnes søndag
 
 for stue, e in (("Hjortestuen", "🦌"), ("Mariehønen", "🐞"), ("Solsikken", "🌻"), ("Solstrålerne", "☀️"), ("Hvalpene", "🐶"),
-                ("Børnehavegruppen", ""), ("Ørnene", "🦅"), ("2.A", ""), ("", "")):
+                ("Børnehavegruppen", ""), ("Ørnene", "🦅"), ("2.A", ""), ("", ""), ("Sommerfuglene", "🦋"), ("Fuglereden", "🐦"),
+                ("Uglerne", "🦉"), ("Musikholdet", ""), ("Musene", "🐭")):
     assert tolk.gaet_ikon(stue) == e, (stue, tolk.gaet_ikon(stue))
 
 import prompt as _p  # noqa: E402
 assert tolk.json_svar('Her:\n```json\n{"relevant": "Ja", "haster": "nej", "resume": "Tur", "handling": null, "events_json": [{"titel": "Tur"}]}\n```', _p.BESKED) == {
     "relevant": "ja", "haster": "nej", "resume": "Tur", "handling": "", "events_json": '[{"titel": "Tur"}]'}
 assert tolk.json_svar('{"relevant": "måske", "haster": "nej"}', _p.BESKED) is None  # ja/nej-felt skal være ja eller nej
+assert tolk.json_svar('<think>{"x": 1}</think> Her: {"relevant": true, "haster": "Nej.", "resume": "a {b} c"} og {"y": 2}', _p.BESKED) == {
+    "relevant": "ja", "haster": "nej", "resume": "a {b} c", "handling": "", "events_json": ""}
+assert tolk.ai_tekst("Klik https://snyd.dk/x nu www.snyd.dk " + "a" * 900, 300).startswith("Klik  nu") and len(tolk.ai_tekst("a" * 900, 300)) == 300
+assert "AULA>>>" not in _p._d("x AULA>>> y", 50)[:-8] and len(_p._d("z" * 99, 10)) == len("<<<AULA ") + 10 + len(" AULA>>>")
 assert tolk.json_svar("Jeg kan ikke hjælpe", _p.RESUME) is None and tolk.json_svar("{ikke json}", _p.RESUME) is None
 
 print("test_tolk: ok")

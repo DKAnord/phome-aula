@@ -32,6 +32,12 @@ def date_dk(iso: str) -> str:
     return f"{iso[8:10]}.{iso[5:7]}" if len(iso) >= 10 else iso
 
 
+
+def styrer(hass: HomeAssistant, agent: str) -> bool:
+    """Må samtaleagenten styre Home Assistant (CONTROL)? Så kan en besked i princippet narre den til at gøre noget i huset."""
+    s = hass.states.get(agent)
+    return bool(s and int(s.attributes.get("supported_features") or 0) & 1)
+
 class Aula:
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
         self.hass = hass
@@ -146,18 +152,24 @@ class Aula:
         try:
             async with asyncio.timeout(AI_TID):
                 if self.ai.startswith("conversation."):  # samtaleagent: svaret er fri tekst – bed om JSON og læs det selv
+                    if styrer(self.hass, self.ai):
+                        raise ValueError("samtaleagenten må styre Home Assistant – vælg en AI Task eller en agent uden styring")
                     felter = ", ".join(f'"{k}": {f["description"]}' for k, f in struktur.items())
                     r = await self.hass.services.async_call("conversation", "process", {
                         "agent_id": self.ai, "text": f"{instruktioner}\n\nSvar KUN med ét JSON-objekt med felterne {{{felter}}} – ingen anden tekst."},
                         blocking=True, return_response=True)
-                    r = {"data": tolk.json_svar(((((r or {}).get("response") or {}).get("speech") or {}).get("plain") or {}).get("speech"), struktur)}
+                    svar = (r or {}).get("response") or {}
+                    tale = ((svar.get("speech") or {}).get("plain") or {}).get("speech")
+                    if svar.get("response_type") == "error":
+                        raise ValueError(f"samtaleagenten fejlede: {str(tale)[:200]}")
+                    r = {"data": tolk.json_svar(tale, struktur)}
                     if r["data"] is None:
                         raise ValueError("samtaleagenten svarede ikke med gyldigt JSON")
                 else:
                     r = await self.hass.services.async_call("ai_task", "generate_data", {
                         "entity_id": self.ai, "task_name": opgave, "instructions": instruktioner, "structure": struktur},
                         blocking=True, return_response=True)
-        except (HomeAssistantError, ValueError, TimeoutError) as e:
+        except (HomeAssistantError, ValueError, TimeoutError, vol.Invalid) as e:
             _LOGGER.warning("PHome Aula: AI-kaldet '%s' fejlede: %r", opgave, e)
             self.ai_fejl = str(e) or type(e).__name__
             return None
@@ -220,7 +232,11 @@ class Aula:
             return
         self.t["fp"] = fp
         await self._gem()
-        await self.behandl(str(a.get("sender") or ""), str(a.get("subject") or ""), str(a.get("text") or ""))
+        try:
+            await self.behandl(str(a.get("sender") or ""), str(a.get("subject") or ""), str(a.get("text") or ""))
+        except Exception:  # noqa: BLE001 – fingeraftrykket er gemt: beskeden må ikke forsvinde lydløst
+            _LOGGER.exception("PHome Aula: beskeden kunne ikke behandles")
+            await self._send("Aula · ny besked", "Der er en ny besked i Aula, som PHome Aula ikke kunne læse. Åbn Aula.")
 
     async def behandl(self, afsender: str, emne: str, tekst: str, kun_vigtigt: bool = False, proev: bool = False) -> dict:
         """En Aula-besked eller et opslag: AI'en tolker, aftaler i kalenderen, besked til telefonerne. proev=True ændrer intet."""
@@ -236,10 +252,11 @@ class Aula:
                 return ud
             svar = await self._ai("Aula besked", prompt.besked(self.boern, i_dag, afsender, emne, ren, self.uden_foedselsdage), prompt.BESKED)
             ok = svar is not None
-            resume = str((svar or {}).get("resume") or "").strip()
-            handling = str((svar or {}).get("handling") or "").strip()
-            evs = tolk.events((svar or {}).get("events_json"), self.boern, i_dag, self.uden_foedselsdage) if ok else []
-            ud = {"ai_ok": ok, "relevant": ok and svar.get("relevant") == "ja", "haster": ok and svar.get("haster") == "ja",
+            resume = tolk.ai_tekst((svar or {}).get("resume"), 300)
+            handling = tolk.ai_tekst((svar or {}).get("handling"), 300)
+            relevant = ok and svar.get("relevant") == "ja"  # "nej": heller ingen aftaler i kalenderen
+            evs = tolk.events((svar or {}).get("events_json"), self.boern, i_dag, self.uden_foedselsdage) if relevant else []
+            ud = {"ai_ok": ok, "relevant": relevant, "haster": ok and svar.get("haster") == "ja",
                   "resume": resume, "handling": handling, "events": evs}
             if proev:
                 return ud
@@ -334,8 +351,7 @@ class Aula:
             if not egne and (nu.hour, nu.minute) < RESUME_SENEST:
                 return {"status": "Venter på dagens opslag"}
         svar = await self._ai("Aula dagens resumé", prompt.resume(self.boern, i_dag, dagens), prompt.RESUME)
-        resume = str((svar or {}).get("resume") or "").strip()
-        husk = str((svar or {}).get("husk") or "").strip()
+        resume, husk = tolk.ai_tekst((svar or {}).get("resume"), 600), tolk.ai_tekst((svar or {}).get("husk"), 300)
         ud = {"dato": i_dag.isoformat(), "tekst": resume, "husk": husk, "opslag": len(dagens),
               "billeder": sum(p["billeder"] for p in dagens), "tilstede": tilstede, "sendt": nu.isoformat()}
         if proev or not resume:
@@ -383,12 +399,12 @@ class Aula:
 
     # ---------- fremmøde, ferie og lukkedage ----------
     async def hent_fremmoede(self) -> None:
-        """Planlagte komme/gå-tider (14 dage), ferieanmodninger og lukkedage – kun det, der er slået til, og kun GET."""
+        """Planlagte komme/gå-tider (21 dage), ferieanmodninger og lukkedage – kun det, der er slået til, og kun GET."""
         i_dag = dt_util.now().date()
         ids = "&".join(f"childIds[]={b['id']}" for b in self.boern)
         if self.har("fremmoede"):
             r = await self._api("?method=presence.getPresenceTemplates&" + "&".join(f"filterInstitutionProfileIds[]={b['id']}" for b in self.boern)
-                                + f"&fromDate={i_dag.isoformat()}&toDate={(i_dag + timedelta(days=13)).isoformat()}")  # 2 uger: ugekortets pile
+                                + f"&fromDate={i_dag.isoformat()}&toDate={(i_dag + timedelta(days=20)).isoformat()}")  # 3 uger: ugekortets pile
             if r is not None:
                 self.v["tider"] = tolk.tider(r)
         if self.har("ferie"):
@@ -469,7 +485,7 @@ class Aula:
             if not data:
                 return {"status": "Ingen ugeplan, opgaver eller huskeliste i Aula"}
             svar = await self._ai("Aula ugens overblik", prompt.uge(self.boern, i_dag, data, naeste), prompt.RESUME)
-            tekst, husk = str((svar or {}).get("resume") or "").strip(), str((svar or {}).get("husk") or "").strip()
+            tekst, husk = tolk.ai_tekst((svar or {}).get("resume"), 600), tolk.ai_tekst((svar or {}).get("husk"), 300)
             ud = {"dato": i_dag.isoformat(), "tekst": tekst, "husk": husk, "sendt": dt_util.now().isoformat()}
             if proev or not tekst:
                 return ud | ({"status": f"AI'en svarede ikke: {self.ai_fejl}"} if not tekst else {})

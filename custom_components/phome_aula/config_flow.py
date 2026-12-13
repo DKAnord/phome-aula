@@ -12,6 +12,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import selector as sel
 
 from . import sted, tolk
+from .koordinator import styrer
 from .const import (
     AULA, CONF_AFHENTERE, CONF_AI, CONF_BOERN, CONF_IKONER, CONF_FUNKTIONER, CONF_IGNORER, CONF_KALENDER, CONF_NOTIFY, CONF_PERSONER, CONF_RESUME_TID,
     CONF_SKYGGE, CONF_STEDER, CONF_TEMA, CONF_VOKSNE, DOMAIN, TEMAER, FUNKTIONER, STANDARD_FUNKTIONER, STANDARD_RESUME_TID,
@@ -52,10 +53,13 @@ def _schema(hass: HomeAssistant, boern: list[dict], d: dict) -> vol.Schema:
     })
 
 
-def _gem(svar: dict, boern: list[dict]) -> tuple[dict, dict]:
+def _gem(hass: HomeAssistant, svar: dict, boern: list[dict]) -> tuple[dict, dict]:
     """Formularen → indstillinger (valgte børn som hele poster) + fejl."""
     valgt = [b for b in boern if str(b["id"]) in svar.get(CONF_BOERN, [])]
-    return svar | {CONF_BOERN: valgt}, ({} if valgt else {CONF_BOERN: "mindst_et_barn"})
+    fejl = {} if valgt else {CONF_BOERN: "mindst_et_barn"}
+    if str(svar.get(CONF_AI) or "").startswith("conversation.") and styrer(hass, svar[CONF_AI]):
+        fejl[CONF_AI] = "styrer"
+    return svar | {CONF_BOERN: valgt}, fejl
 
 
 class _Steder:
@@ -117,7 +121,7 @@ class PHomeAulaConfigFlow(_Steder, ConfigFlow, domain=DOMAIN):
             self._boern, self._voksne, self._navne = r
         fejl = {}
         if user_input is not None:
-            self._valg, fejl = _gem(user_input, self._boern)
+            self._valg, fejl = _gem(self.hass, user_input, self._boern)
             if not fejl:
                 return await self.async_step_steder()
         start = {CONF_IGNORER: ", ".join(self._navne)} | (user_input or {})
@@ -145,7 +149,7 @@ class Indstillinger(_Steder, OptionsFlow):
         boern = r[0] if not isinstance(r, str) else self.config_entry.options[CONF_BOERN]  # Aula nede: de kendte børn
         fejl = {}
         if user_input is not None:
-            self._valg, fejl = _gem(user_input, boern)
+            self._valg, fejl = _gem(self.hass, user_input, boern)
             if not fejl:
                 return await self.async_step_ikoner()
         return self.async_show_form(step_id="init", data_schema=_schema(self.hass, boern, dict(self.config_entry.options)), errors=fejl)
@@ -155,11 +159,13 @@ class Indstillinger(_Steder, OptionsFlow):
         boern = self._valg[CONF_BOERN]
         gemt = self.config_entry.options.get(CONF_IKONER) or {}
         nu = {str(b["id"]): gemt.get(str(b["id"]), tolk.gaet_ikon(b.get("gruppe", ""))) for b in boern}
+        navne = [b["navn"] for b in boern]  # samme navn to gange (fx skole + SFO): institutionen skiller dem ad
+        felt = {str(b["id"]): b["navn"] if navne.count(b["navn"]) == 1 else f"{b['navn']} – {b['institution']}" for b in boern}
         if user_input is not None:
-            self._valg[CONF_IKONER] = {str(b["id"]): str(user_input.get(b["navn"]) or "").strip()[:8] for b in boern}
+            self._valg[CONF_IKONER] = {i: str(user_input.get(f) or "").strip()[:8] for i, f in felt.items()}
             return await self.async_step_steder()
         return self.async_show_form(step_id="ikoner", data_schema=vol.Schema({
-            vol.Optional(b["navn"], description={"suggested_value": nu[str(b["id"])]}): sel.TextSelector() for b in boern}))
+            vol.Optional(f, description={"suggested_value": nu[i]}): sel.TextSelector() for i, f in felt.items()}))
 
     async def async_step_steder(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         return await self._steder_trin("steder", user_input, self.config_entry.options.get(CONF_STEDER) or {},

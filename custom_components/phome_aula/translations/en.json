@@ -28,7 +28,7 @@
           "afhentere": "Optional, comma separated. Alert if Aula says a child left with someone else (part of name is enough).",
           "personer": "Optional, for the pick-up guard. Empty = all persons in Home Assistant.",
           "tema": "The colours of the Aula panel.",
-          "skygge": "Read and show everything, but send nothing and write nothing to calendars."
+          "skygge": "Read and show everything, but send nothing and write nothing to calendars. Texts are still read by the AI, if one is chosen."
         }
       },
       "steder": {
@@ -44,7 +44,8 @@
       "ingen_boern": "Aula found no children on your login."
     },
     "error": {
-      "mindst_et_barn": "Choose at least one child."
+      "mindst_et_barn": "Choose at least one child.",
+      "styrer": "This conversation agent may control Home Assistant. A message could trick it into doing something in your home. Choose an AI task or an agent without control."
     }
   },
   "options": {
@@ -75,7 +76,7 @@
           "afhentere": "Optional, comma separated. Alert if Aula says a child left with someone else (part of name is enough).",
           "personer": "Optional, for the pick-up guard. Empty = all persons in Home Assistant.",
           "tema": "The colours of the Aula panel.",
-          "skygge": "Read and show everything, but send nothing and write nothing to calendars."
+          "skygge": "Read and show everything, but send nothing and write nothing to calendars. Texts are still read by the AI, if one is chosen."
         }
       },
       "ikoner": {
@@ -88,7 +89,8 @@
       }
     },
     "error": {
-      "mindst_et_barn": "Choose at least one child."
+      "mindst_et_barn": "Choose at least one child.",
+      "styrer": "This conversation agent may control Home Assistant. A message could trick it into doing something in your home. Choose an AI task or an agent without control."
     }
   },
   "entity": {

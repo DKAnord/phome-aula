@@ -136,7 +136,7 @@ def _start(e: dict) -> tuple[str, str]:
     return s[:10], s[11:16].replace(":", ".")
 
 
-def aftaler(evs: list[dict], fornavne: list[str], maks: int = 12) -> list[dict]:
+def aftaler(evs: list[dict], fornavne: list[str], maks: int = 60) -> list[dict]:
     """Kalenderens aftaler for børnene (navnet i titlen) → panelets liste."""
     m = [f.lower() for f in fornavne]
     ud = []
@@ -421,11 +421,11 @@ def skole(a: dict, i_dag: date) -> dict:
 
 # Stuens navn → emoji (første træf vinder: "solsikke" før "sol"). Kun et gæt – familien kan ændre det under Indstillinger.
 _IKONER = [(r"hjort|rådyr|bambi", "🦌"), (r"mariehøn", "🐞"), (r"solsikk", "🌻"), (r"sol(?:str|skin|en\b|\b)", "☀️"),
-           (r"bjørn|bamse", "🐻"), (r"ræv", "🦊"), (r"frø", "🐸"), (r"\bbi(?:er|en|stade)|humlebi|bikube", "🐝"), (r"ugle", "🦉"),
-           (r"egern", "🐿️"), (r"pindsvin", "🦔"), (r"sommerfugl", "🦋"), (r"snegl", "🐌"), (r"fisk", "🐟"), (r"\bmus", "🐭"),
+           (r"bjørn|bamse", "🐻"), (r"ræv", "🦊"), (r"frø", "🐸"), (r"\bbi(?:er|en|stade)|humlebi|bikube", "🐝"), (r"(?<![fk])ugle", "🦉"),
+           (r"egern", "🐿️"), (r"pindsvin", "🦔"), (r"sommerfugl", "🦋"), (r"snegl", "🐌"), (r"fisk", "🐟"), (r"\bmus(?!ik)", "🐭"),
            (r"kanin|hare", "🐰"), (r"skildpadd", "🐢"), (r"myre", "🐜"), (r"løve", "🦁"), (r"elefant", "🐘"), (r"pingvin", "🐧"),
            (r"\bænd|\band(?:e|er)\b|ælling", "🦆"), (r"hest|pony|føl", "🐴"), (r"\bfår|\blam(?:me)?\b", "🐑"), (r"regnbue", "🌈"),
-           (r"stjern", "⭐"), (r"måne", "🌙"), (r"svamp|fluesvamp", "🍄"), (r"kløver", "🍀"), (r"blomst|rose|tulipan", "🌸"),
+           (r"stjern", "⭐"), (r"måne", "🌙"), (r"svamp", "🍄"), (r"kløver", "🍀"), (r"blomst|rose|tulipan", "🌸"),
            (r"hval(?!p)", "🐳"), (r"delfin", "🐬"), (r"blæksprutte", "🐙"), (r"krabbe", "🦀"), (r"larve", "🐛"), (r"tiger", "🐯"),
            (r"\babe|aber\b", "🐵"), (r"giraf", "🦒"), (r"dino", "🦕"), (r"drage", "🐉"), (r"krokodill", "🐊"), (r"haj", "🦈"),
            (r"ulv", "🐺"), (r"gris", "🐷"), (r"\bkat|killing", "🐱"), (r"hund|hvalp", "🐶"), (r"svane", "🦢"), (r"\børn", "🦅"),
@@ -440,20 +440,30 @@ def gaet_ikon(stue: str) -> str:
 
 def json_svar(tekst: object, struktur: dict) -> dict | None:
     """En samtaleagents frie tekst → samme form som ai_task's data: kun strukturens felter, alt som tekst (lister som JSON),
-    ja/nej-felter skal være "ja" eller "nej". Intet JSON-objekt, eller et ja/nej-felt mangler → None."""
-    m = re.search(r"\{.*\}", str(tekst or ""), re.DOTALL)  # tåler ```json … ``` og tekst omkring
-    try:
-        d = json.loads(m.group(0)) if m else None
-    except ValueError:
-        return None
-    if not isinstance(d, dict):
+    ja/nej-felter skal være ja/nej (også true/false). Første JSON-objekt med mindst ét kendt felt tæller – tåler ```json,
+    <think>…</think> og tekst omkring. Intet brugbart objekt, eller et ja/nej-felt kan ikke læses → None."""
+    s, dec, d = str(tekst or ""), json.JSONDecoder(), None
+    for m in re.finditer(r"\{", s):
+        try:
+            o, _ = dec.raw_decode(s, m.start())
+        except ValueError:
+            continue
+        if isinstance(o, dict) and o.keys() & struktur.keys():
+            d = o
+            break
+    if d is None:
         return None
     ud = {}
     for k, f in struktur.items():
         v = d.get(k, "")
         if "select" in (f.get("selector") or {}):
-            v = str(v).strip().lower()
+            v = {True: "ja", False: "nej"}.get(v, v) if isinstance(v, bool) else str(v).strip(' ."\'').lower()
             if v not in f["selector"]["select"]["options"]:
                 return None
         ud[k] = json.dumps(v, ensure_ascii=False) if isinstance(v, (list, dict)) else "" if v is None else str(v)
     return ud
+
+
+def ai_tekst(v: object, n: int) -> str:
+    """AI'ens tekst, før den sendes eller vises: uden links (kan være phishing fra en narret AI) og beskåret."""
+    return re.sub(r"https?://\S+|www\.\S+", "", str(v or "")).strip()[:n]

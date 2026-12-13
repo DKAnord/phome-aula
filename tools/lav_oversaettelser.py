@@ -24,7 +24,7 @@ T = {
             "afhentere": ("Allowed to pick up", "Optional, comma separated. Alert if Aula says a child left with someone else (part of name is enough)."),
             "personer": ("Persons who pick up", "Optional, for the pick-up guard. Empty = all persons in Home Assistant."),
             "tema": ("Colour theme", "The colours of the Aula panel."),
-            "skygge": ("Shadow mode", "Read and show everything, but send nothing and write nothing to calendars."),
+            "skygge": ("Shadow mode", "Read and show everything, but send nothing and write nothing to calendars. Texts are still read by the AI, if one is chosen."),
         },
         "abort": {
             "already_configured": "PHome Aula is already set up.",
@@ -33,7 +33,8 @@ T = {
             "aula_svarer_ikke": "Aula did not answer. Check that the Aula integration is logged in, and try again.",
             "ingen_boern": "Aula found no children on your login.",
         },
-        "fejl": {"mindst_et_barn": "Choose at least one child."},
+        "fejl": {"mindst_et_barn": "Choose at least one child.",
+                 "styrer": "This conversation agent may control Home Assistant. A message could trick it into doing something in your home. Choose an AI task or an agent without control."},
         "funk": {
             "beskeder": "Messages: AI reads new Aula messages, adds activities to the calendar and notifies you",
             "opslag": "Posts: important posts from the school/kindergarten are sent to the phones (AI)",
@@ -81,7 +82,7 @@ T = {
             "afhentere": ("Må hente", "Valgfri, adskilt med komma. Advarsel, hvis Aula siger, at et barn gik med en anden (en del af navnet er nok)."),
             "personer": ("Personer, der henter", "Valgfri, til afhentningsvagten. Tom = alle personer i Home Assistant."),
             "tema": ("Farvetema", "Farverne i sidepanelet Aula."),
-            "skygge": ("Skyggetilstand", "Læs og vis alt, men send intet og skriv intet i kalendere."),
+            "skygge": ("Skyggetilstand", "Læs og vis alt, men send intet og skriv intet i kalendere. Teksterne læses stadig af AI'en, hvis der er valgt en."),
         },
         "abort": {
             "already_configured": "PHome Aula er allerede sat op.",
@@ -90,7 +91,8 @@ T = {
             "aula_svarer_ikke": "Aula svarede ikke. Tjek at Aula-integrationen er logget ind, og prøv igen.",
             "ingen_boern": "Aula fandt ingen børn på dit login.",
         },
-        "fejl": {"mindst_et_barn": "Vælg mindst ét barn."},
+        "fejl": {"mindst_et_barn": "Vælg mindst ét barn.",
+                 "styrer": "Denne samtaleagent må styre Home Assistant. En besked kunne narre den til at gøre noget i huset. Vælg en AI Task eller en agent uden styring."},
         "funk": {
             "beskeder": "Beskeder: AI læser nye Aula-beskeder, skriver aktiviteter i kalenderen og giver besked",
             "opslag": "Opslag: vigtige opslag fra skolen/børnehaven sendes til telefonerne (AI)",

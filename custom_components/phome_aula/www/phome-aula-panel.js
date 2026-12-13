@@ -246,19 +246,19 @@ class PHomeAulaPanel extends (typeof HTMLElement !== "undefined" ? HTMLElement :
     // Flere børn: hvert barn sin farve (rækkefølgen i boern) på egne kort, prikker og navne. Ét barn: ingen navne-mærker.
     const bf = (navn) => { const i = boern.findIndex((b) => b.fornavn === navn); return flere && i >= 0 ? " b" + (i % 4) : ""; };
     const emo = (navn) => (boern.find((b) => b.fornavn === navn) || {}).ikon || "";  // barnets emoji (Indstillinger → Ikoner), ellers forbogstavet
-    const rund = (navn) => emo(navn) ? `<span class="mrk rund emo">${esc(emo(navn))}</span>`
+    const rund = (navn, ik = emo(navn)) => ik ? `<span class="mrk rund emo">${esc(ik)}</span>`
       : `<span class="mrk rund">${esc(String(navn || "?").charAt(0).toUpperCase())}</span>`;
     const barn = (navn) => `<span class="barn${bf(navn)}"><i></i>${esc(navn)}</span>`;
     const dato = nu.toLocaleDateString("da-DK", { weekday: "long", day: "numeric", month: "long" });
     const time = nu.getHours(), hilsen = time < 5 ? "God nat" : time < 10 ? "God morgen" : time < 12 ? "God formiddag" : time < 18 ? "God eftermiddag" : time < 23 ? "God aften" : "God nat";
     const til = (har("fremmoede") ? boern : []).filter((b) => b.status !== "n/a").map((b) => [b, lige_nu(b, nu)]);  // n/a: institutionen bruger ikke komme/gå (typisk skolebørn)
     h += `<header><span class="logo">${LOGO}</span><div><h1>${hilsen}</h1><div class="dato">${esc(dato)}</div></div>${til.length
-      ? `<div class="piller">${til.map(([b, l]) => `<span class="pille${bf(b.fornavn)}">${emo(b.fornavn) ? esc(emo(b.fornavn)) : "<i></i>"}<b>${esc(b.fornavn)}</b> ${esc(l.tekst)}</span>`).join("")}</div>` : ""}</header>`;
+      ? `<div class="piller">${til.map(([b, l]) => `<span class="pille${bf(b.fornavn)}">${b.ikon ? esc(b.ikon) : "<i></i>"}<b>${esc(b.fornavn)}</b> ${esc(l.tekst)}</span>`).join("")}</div>` : ""}</header>`;
     if (ind.skygge) h += `<div class="skygge">Skyggetilstand: PHome Aula viser alt, men sender ingen beskeder og skriver intet i kalenderen. Slå den fra under Indstillinger → PHome Aula.</div>`;
 
     const status = til.map(([b, l]) => {
       const pl = planlagt(a.tider, b.fornavn, i_dag);
-      return `<div class="kort${bf(b.fornavn)}"><div class="hoved">${rund(b.fornavn)}<div><div class="lille">${esc(b.fornavn)} lige nu · ${esc(b.institution)}${b.gruppe ? " · " + esc(b.gruppe) : ""}</div>
+      return `<div class="kort${bf(b.fornavn)}"><div class="hoved">${rund(b.fornavn, b.ikon)}<div><div class="lille">${esc(b.fornavn)} lige nu · ${esc(b.institution)}${b.gruppe ? " · " + esc(b.gruppe) : ""}</div>
         <div class="stor">${esc(l.tekst)}</div></div></div><div class="${l.slags}">${esc(l.under)}${pl && b.status !== "Gået"
           ? " · planlagt " + esc(pl) : ""}${lukketPaa(a.lukket, i_dag) ? " · lukket i dag" : ""}</div>
         <div class="linje"><i style="left:${l.fra}%;width:${l.bredde}%"></i><b style="left:${l.nu}%"></b></div>
@@ -344,7 +344,8 @@ class PHomeAulaPanel extends (typeof HTMLElement !== "undefined" ? HTMLElement :
     const k = this.shadowRoot.querySelector("#resume");
     if (k) k.addEventListener("click", () => this.resume());
     this.shadowRoot.querySelectorAll(".pil").forEach((b) => b.addEventListener("click", () => {
-      this._uge = Math.max(0, Math.min(14, (this._uge || 0) + +b.dataset.uge)); this._skift = true; this.tegn(); }));
+      this._uge = Math.max(0, Math.min(14, (this._uge || 0) + +b.dataset.uge)); this._skift = true; this.tegn();
+      const ny = this.shadowRoot.querySelector(`.pil[data-uge="${b.dataset.uge}"]`); if (ny && !ny.disabled) ny.focus(); }));
   }
 }
 

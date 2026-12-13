@@ -6,12 +6,10 @@ personer eller entitets-id'er (Aulas sensorer bærer barnets og institutionens n
 from __future__ import annotations
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import __version__
 from homeassistant.core import HomeAssistant
-from homeassistant.loader import async_get_integration
 
 from .const import (AULA, BESKED_SENSOR, CONF_AFHENTERE, CONF_IGNORER, CONF_KALENDER, CONF_NOTIFY, CONF_PERSONER,
-                    CONF_RESUME_TID, CONF_STEDER, CONF_TEMA, CONF_VOKSNE, DOMAIN, FUNKTIONER)
+                    CONF_RESUME_TID, CONF_STEDER, CONF_TEMA, CONF_VOKSNE, FUNKTIONER)
 
 
 async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ConfigEntry) -> dict:
@@ -21,11 +19,9 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ConfigE
     boern = []
     for b in a.boern:
         s = (eid := a.barn_sensor(b["id"])) and hass.states.get(eid)
-        boern.append({"sensor": bool(eid), "tilstand": s.state if s else None,
+        boern.append({"sensor": bool(eid), "tilstand": (s.state if s.state != "Syg" else "skjult") if s else None,  # sygdom er helbredsdata
                       "komme_gaa": bool(s and s.attributes.get("institutionProfileId"))})
     return {
-        "phome_aula": (await async_get_integration(hass, DOMAIN)).version,
-        "home_assistant": __version__,
         "aula_api_call": hass.services.has_service(AULA, "api_call"),
         "besked_sensor": besked.state if besked else None,
         "indstillinger": {"funktioner": [f for f in FUNKTIONER if a.har(f)],

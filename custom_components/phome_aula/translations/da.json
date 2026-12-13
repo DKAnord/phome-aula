@@ -28,7 +28,7 @@
           "afhentere": "Valgfri, adskilt med komma. Advarsel, hvis Aula siger, at et barn gik med en anden (en del af navnet er nok).",
           "personer": "Valgfri, til afhentningsvagten. Tom = alle personer i Home Assistant.",
           "tema": "Farverne i sidepanelet Aula.",
-          "skygge": "Læs og vis alt, men send intet og skriv intet i kalendere."
+          "skygge": "Læs og vis alt, men send intet og skriv intet i kalendere. Teksterne læses stadig af AI'en, hvis der er valgt en."
         }
       },
       "steder": {
@@ -44,7 +44,8 @@
       "ingen_boern": "Aula fandt ingen børn på dit login."
     },
     "error": {
-      "mindst_et_barn": "Vælg mindst ét barn."
+      "mindst_et_barn": "Vælg mindst ét barn.",
+      "styrer": "Denne samtaleagent må styre Home Assistant. En besked kunne narre den til at gøre noget i huset. Vælg en AI Task eller en agent uden styring."
     }
   },
   "options": {
@@ -75,7 +76,7 @@
           "afhentere": "Valgfri, adskilt med komma. Advarsel, hvis Aula siger, at et barn gik med en anden (en del af navnet er nok).",
           "personer": "Valgfri, til afhentningsvagten. Tom = alle personer i Home Assistant.",
           "tema": "Farverne i sidepanelet Aula.",
-          "skygge": "Læs og vis alt, men send intet og skriv intet i kalendere."
+          "skygge": "Læs og vis alt, men send intet og skriv intet i kalendere. Teksterne læses stadig af AI'en, hvis der er valgt en."
         }
       },
       "ikoner": {
@@ -88,7 +89,8 @@
       }
     },
     "error": {
-      "mindst_et_barn": "Vælg mindst ét barn."
+      "mindst_et_barn": "Vælg mindst ét barn.",
+      "styrer": "Denne samtaleagent må styre Home Assistant. En besked kunne narre den til at gøre noget i huset. Vælg en AI Task eller en agent uden styring."
     }
   },
   "entity": {
