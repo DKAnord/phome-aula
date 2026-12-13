@@ -202,8 +202,34 @@ def nye_opslag(poster: list[dict], set_ids: list[str], foerste: bool, i_dag: dat
 
 
 def husk_ids(set_ids: list[str], poster: list[dict]) -> list[str]:
-    ud = list(dict.fromkeys(set_ids + [p["id"] for p in poster]))
+    """Husk de seneste 40 sete opslags-id'er (LRU: opslag, der stadig ses i feedet, flyttes frem i køen)."""
+    nye = list(dict.fromkeys(p["id"] for p in poster))
+    nye_set = set(nye)
+    ud = [i for i in dict.fromkeys(set_ids) if i not in nye_set] + nye
     return ud[-40:]
+
+
+def poster_til_husk(poster: list[dict], set_ids: list[str], nye: list[dict], foerste: bool, i_dag: date) -> list[dict]:
+    """Opslag, der skal markeres som set: allerede sete (LRU-opdatering), tomme, ældre ved første kørsel og de `nye`,
+    der behandles i denne kørsel. Eventuelle overskydende ulæste (>maks) gemmes til næste kørsel."""
+    set_set = set(set_ids)
+    nye_set = {p["id"] for p in nye}
+    dag = i_dag.isoformat()
+    return [p for p in poster if p["id"] in set_set or p["id"] in nye_set or not p["tekst"] or (foerste and p["tid"][:10] != dag)]
+
+
+def jitter_sekunder(noegle: object, maks: int = 55) -> int:
+    """Deterministisk forskydning i sekunder (0..maks) ud fra entry_id, så husstande ikke rammer Aula samtidig."""
+    if maks <= 0:
+        return 0
+    return int.from_bytes(hashlib.sha256(str(noegle or "").encode()).digest()[:4], "big") % (maks + 1)
+
+
+def backoff_sekunder(fejl: int, trin: tuple[int, ...] = (60, 300, 900, 1800)) -> int:
+    """Pause i sekunder efter `fejl` sammenhængende Aula-netværksfejl (0 ved 0 fejl)."""
+    if fejl <= 0 or not trin:
+        return 0
+    return trin[min(fejl - 1, len(trin) - 1)]
 
 
 def tilstede(barn: str, status: str, ind: object, ud: object) -> str:
@@ -271,6 +297,19 @@ def tider(svar: object) -> dict[int, list[dict]]:
             if isinstance(d, dict) and d.get("byDate"):
                 ud.setdefault(bid, []).append({"dato": str(d["byDate"])[:10], "ind": _hhmm(d.get("entryTime")), "ud": _hhmm(d.get("exitTime")),
                                                "ferie": bool(d.get("isOnVacation"))})
+    return ud
+
+
+def tider_fra_sensor(templates: object) -> list[dict]:
+    """Aula-børnesensorens presence_templates-attribut (scaarup/aula ≥ 0.1.78) → [{dato, ind, ud, ferie}]."""
+    ud: list[dict] = []
+    for d in templates if isinstance(templates, list) else []:
+        if not isinstance(d, dict):
+            continue
+        dato = str(d.get("date") or d.get("byDate") or "")[:10]
+        if len(dato) == 10:
+            ud.append({"dato": dato, "ind": _hhmm(d.get("entryTime")), "ud": _hhmm(d.get("exitTime")),
+                       "ferie": bool(d.get("isOnVacation"))})
     return ud
 
 
