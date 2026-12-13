@@ -85,6 +85,10 @@ resumé og ugens overblik. PHome Aula virker med enhver AI-integration, der give
 2. **Indstillinger → Enheder & tjenester → Tilføj integration → Google Gemini**, indsæt nøglen, og tryk **Indsend**.
 3. Nu findes der en AI, der hedder **Google AI Task**. Den vælger du i næste afsnit.
 
+**Har du allerede en AI (fx OpenAI, Gemini, Anthropic eller Ollama), men er AI-listen tom i PHome Aula?** Så har den kun en
+samtaleagent. Åbn integrationen under **Indstillinger → Enheder & tjenester**, og tilføj en **AI Task** (knappen ved siden af
+samtaleagenten). Derefter kan den vælges.
+
 > **Børnedata:** Med en AI i skyen sendes beskedernes og opslagenes tekst dertil (ikke billeder). Vil I undgå det, så vælg en
 > lokal model (fx Ollama) eller ingen AI.
 
