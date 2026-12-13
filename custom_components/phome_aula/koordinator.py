@@ -184,8 +184,8 @@ class Aula:
     async def _kald(self, domæne: str, tjeneste: str, data: dict, svar: bool = False) -> Any:
         try:
             return await self.hass.services.async_call(domæne, tjeneste, data, blocking=True, return_response=svar)
-        except (HomeAssistantError, ValueError, vol.Invalid) as e:
-            _LOGGER.warning("PHome Aula: %s.%s fejlede: %r", domæne, tjeneste, e)
+        except Exception as e:  # noqa: BLE001 – fx netværksfejl fra Aula-integrationen lige efter opstart
+            _LOGGER.warning("PHome Aula: %s.%s fejlede: %s", domæne, tjeneste, type(e).__name__)
             return None
 
     async def _send(self, titel: str, tekst: str, haster: bool = False, tag: str | None = None) -> None:
