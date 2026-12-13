@@ -10,6 +10,7 @@ CONF_VOKSNE = "voksne"  # forældrenes institutionsprofil-id'er (opslag hentes m
 CONF_KALENDER = "kalender"  # valgfri: kalender, aftaler skrives i (fx familiens)
 CONF_NOTIFY = "notify"  # telefoner (notify-tjenester), der får beskeder
 CONF_AI = "ai_task"  # valgfri: AI-entitet, der læser beskeder og opslag. Uden: kun korte beskeder, ingen aftaler fra tekst
+CONF_ANONYMISER = "anonymiser"  # True: udskift navne, telefonnumre, e-mails, adresser og CPR med pladsholdere før AI-kald
 CONF_IGNORER = "ignorer"  # afsendere (delstreng, fx eget efternavn), hvis beskeder ikke behandles
 CONF_AFHENTERE = "afhentere"  # valgfri: navne, der må hente (delstreng, komma)
 CONF_STEDER = "steder"  # institution → {latitude, longitude, radius}: findes selv i OpenStreetMap og bekræftes på et kort

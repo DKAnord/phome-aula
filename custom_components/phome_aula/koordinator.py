@@ -16,9 +16,9 @@ from homeassistant.helpers.event import async_call_later, async_track_state_chan
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util, slugify
 
-from . import prompt, sted, tolk
+from . import anonymiser, prompt, sted, tolk
 from .const import (
-    AULA, BESKED_SENSOR, CONF_AFHENTERE, CONF_AI, CONF_BOERN, CONF_FUNKTIONER, CONF_IGNORER, CONF_IKONER, CONF_KALENDER, CONF_NOTIFY, CONF_PERSONER,
+    AULA, BESKED_SENSOR, CONF_AFHENTERE, CONF_AI, CONF_ANONYMISER, CONF_BOERN, CONF_FUNKTIONER, CONF_IGNORER, CONF_IKONER, CONF_KALENDER, CONF_NOTIFY, CONF_PERSONER,
     CONF_RESUME_TID, CONF_SKYGGE, CONF_STEDER, CONF_VOKSNE, DOMAIN, FERIE_VARSEL_DAGE, GAAET, OPSLAG_FRA, OPSLAG_TIL, RESUME_SENEST,
     FRIDAG_KL, RESUME_SLUT, STANDARD_FUNKTIONER, STANDARD_RESUME_TID, UGE_OVERBLIK, VED_MINUTTER,
 )
@@ -54,6 +54,8 @@ class Aula:
         self.stoppet = False
         self._resume_fejl: tuple = (None, 0)  # (dato, mislykkede resumé-forsøg)  # sat ved unload: en kørsel, der stadig er i gang, må ikke sende eller gemme mere
         self.ai_fejl = ""
+        self._kammerater: list[str] = []
+        self._kammerater_dato = ""
 
     # ---------- opsætning ----------
     @property
@@ -71,6 +73,10 @@ class Aula:
     @property
     def ai(self) -> str | None:
         return self.o.get(CONF_AI) or None
+
+    @property
+    def anonymiser(self) -> bool:
+        return bool(self.o.get(CONF_ANONYMISER, True))
 
     def har(self, funktion: str) -> bool:
         """Er funktionen slået til (opsætningens 'Funktioner')?"""
@@ -147,9 +153,36 @@ class Aula:
         a = s.attributes
         return tolk.fingeraftryk(a.get("subject"), a.get("sender"), a.get("text"))
 
+    # ---------- anonymisering ----------
+    async def _klassekammerater(self) -> list[str]:
+        """Klassekammeraters navne fra Aulas fødselsdagskalendere (højst én gang om dagen) til anonymisering."""
+        i_dag = dt_util.now().date().isoformat()
+        if self._kammerater_dato == i_dag:
+            return self._kammerater
+        foed = list(self.aula_kalendere(("fodselsdage",)))
+        if not foed:
+            self._kammerater = []
+            return []
+        self._kammerater_dato = i_dag
+        evs = [e for l in (await self._events(foed, 365)).values() for e in l]
+        egne = {b["fornavn"].lower() for b in self.boern} | {b["navn"].lower() for b in self.boern if b.get("navn")}
+        self._kammerater = [n for n in anonymiser.klassekammerater_fra_events(evs) if n.lower() not in egne]
+        return self._kammerater
+
+    async def _anonymiser(self, afsender: str | list[str] | None = None) -> anonymiser.Anonymiser:
+        return anonymiser.Anonymiser(
+            boern=self.boern,
+            afsender=afsender,
+            foraeldre=tolk.navne(self.o.get(CONF_IGNORER)),
+            personer=tolk.navne(self.o.get(CONF_AFHENTERE)),
+            klassekammerater=await self._klassekammerater(),
+        )
+
     # ---------- tjenestekald ----------
-    async def _ai(self, opgave: str, instruktioner: str, struktur: dict) -> dict | None:
+    async def _ai(self, opgave: str, instruktioner: str, struktur: dict, anon: anonymiser.Anonymiser | None = None) -> dict | None:
         self.ai_fejl = ""
+        if anon:
+            instruktioner += "\nBehold alle pladsholdere i firkantede parenteser (fx [BARN_1], [GRUPPE_1], [TLF_1]) uændret i dit svar."
         try:
             async with asyncio.timeout(AI_TID):
                 if self.ai.startswith("conversation."):  # samtaleagent: svaret er fri tekst – bed om JSON og læs det selv
@@ -179,7 +212,9 @@ class Aula:
             self.ai_fejl = str(e) or type(e).__name__
             return None
         data = (r or {}).get("data")
-        return data if isinstance(data, dict) else None
+        if not isinstance(data, dict):
+            return None
+        return anon.genskab_svar(data) if anon else data
 
     async def _kald(self, domæne: str, tjeneste: str, data: dict, svar: bool = False) -> Any:
         try:
@@ -254,7 +289,12 @@ class Aula:
                     await self._gem()
                     await self._send(f"Aula · {afsender or 'Aula'}", f"{emne}: {ren[:200]}" if emne else ren[:200])
                 return ud
-            svar = await self._ai("Aula besked", prompt.besked(self.boern, i_dag, afsender, emne, ren, self.uden_foedselsdage), prompt.BESKED)
+            anon = await self._anonymiser(afsender) if self.anonymiser else None
+            if anon:
+                p_txt = prompt.besked(anon.skjul_boern(self.boern), i_dag, anon.skjul(afsender), anon.skjul(emne), anon.skjul(ren), self.uden_foedselsdage)
+            else:
+                p_txt = prompt.besked(self.boern, i_dag, afsender, emne, ren, self.uden_foedselsdage)
+            svar = await self._ai("Aula besked", p_txt, prompt.BESKED, anon)
             ok = svar is not None
             resume = tolk.ai_tekst((svar or {}).get("resume"), 300)
             handling = tolk.ai_tekst((svar or {}).get("handling"), 300)
@@ -354,7 +394,14 @@ class Aula:
                     {"status": "Venter på dagens opslag"}
             if not egne and (nu.hour, nu.minute) < RESUME_SENEST:
                 return {"status": "Venter på dagens opslag"}
-        svar = await self._ai("Aula dagens resumé", prompt.resume(self.boern, i_dag, dagens), prompt.RESUME)
+        anon = await self._anonymiser([p["afsender"] for p in dagens if p.get("afsender")]) if self.anonymiser else None
+        if anon:
+            dagens_a = [p | {"afsender": anon.skjul(p["afsender"]), "gruppe": anon.skjul(p["gruppe"]),
+                             "titel": anon.skjul(p["titel"]), "tekst": anon.skjul(p["tekst"])} for p in dagens]
+            p_txt = prompt.resume(anon.skjul_boern(self.boern), i_dag, dagens_a)
+        else:
+            p_txt = prompt.resume(self.boern, i_dag, dagens)
+        svar = await self._ai("Aula dagens resumé", p_txt, prompt.RESUME, anon)
         resume, husk = tolk.ai_tekst((svar or {}).get("resume"), 600), tolk.ai_tekst((svar or {}).get("husk"), 300)
         ud = {"dato": i_dag.isoformat(), "tekst": resume, "husk": husk, "opslag": len(dagens),
               "billeder": sum(p["billeder"] for p in dagens), "tilstede": tilstede, "sendt": nu.isoformat()}
@@ -490,7 +537,17 @@ class Aula:
             data = {n: d for n, d in data.items() if d["ugeplan"] or d["huskeliste"] or d["opgaver"]}
             if not data:
                 return {"status": "Ingen ugeplan, opgaver eller huskeliste i Aula"}
-            svar = await self._ai("Aula ugens overblik", prompt.uge(self.boern, i_dag, data, naeste), prompt.RESUME)
+            anon = await self._anonymiser() if self.anonymiser else None
+            if anon:
+                data_a = {anon.skjul(n): {
+                    "ugeplan": anon.skjul(d["ugeplan"]),
+                    "huskeliste": anon.skjul(d["huskeliste"]),
+                    "opgaver": [o | {"fag": anon.skjul(o["fag"]), "titel": anon.skjul(o["titel"])} for o in d["opgaver"]],
+                } for n, d in data.items()}
+                p_txt = prompt.uge(anon.skjul_boern(self.boern), i_dag, data_a, naeste)
+            else:
+                p_txt = prompt.uge(self.boern, i_dag, data, naeste)
+            svar = await self._ai("Aula ugens overblik", p_txt, prompt.RESUME, anon)
             tekst, husk = tolk.ai_tekst((svar or {}).get("resume"), 600), tolk.ai_tekst((svar or {}).get("husk"), 300)
             ud = {"dato": i_dag.isoformat(), "tekst": tekst, "husk": husk, "sendt": dt_util.now().isoformat()}
             if proev or not tekst:

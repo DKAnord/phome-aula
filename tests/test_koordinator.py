@@ -179,7 +179,8 @@ async def main():
                     "events_json": json.dumps([{"titel": "Skovtur", "dato": "2026-12-15", "start": "09:00", "slut": "13:00", "hele_dagen": False, "medbring": "Madpakke"},
                                                {"titel": "Lucia-fødselsdag", "dato": "2026-12-16"}])}
     await ny_besked(hass, "Tur", "Pædagog A", "Vi skal i <b>skoven</b> i morgen")
-    assert len(KALD["ai"]) == 1 and "Ida (Solsikken i gruppen \"Mariehønen\")" in KALD["ai"][0]["instructions"]
+    assert len(KALD["ai"]) == 1 and '[BARN_1] ([INSTITUTION_1] i gruppen "[GRUPPE_1]")' in KALD["ai"][0]["instructions"]
+    assert all(p not in KALD["ai"][0]["instructions"] for p in ("Ida", "Solsikken", "Mariehønen", "Pædagog A"))
     assert "skoven i morgen" in KALD["ai"][0]["instructions"] and "<b>" not in KALD["ai"][0]["instructions"]
     assert [o["summary"] for o in KALD["opret"]] == ["Ida · Skovtur"], KALD["opret"]  # fødselsdag filtreret
     assert KALD["opret"][0]["start_date_time"] == "2026-12-15 09:00:00" and "Medbring: Madpakke" in KALD["opret"][0]["description"]
