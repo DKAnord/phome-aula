@@ -16,7 +16,7 @@ T = {
             "boern": ("Children", "Children to follow."),
             "notify": ("Phones", "Phones that get notifications (mobile app notify services)."),
             "kalender": ("Calendar", "Optional: calendar where activities from Aula are written (e.g. the family calendar)."),
-            "ai_task": ("AI", "Optional: AI task entity that reads messages and posts. Good to know: a cloud AI (e.g. Google Gemini or OpenAI) receives the text of messages and posts, which can also mention other children. If you prefer that nothing leaves your home, choose a local model (e.g. Ollama) or no AI. "
+            "ai_task": ("AI", "Optional: AI task entity that reads messages and posts. Good to know: a cloud AI (e.g. Google Gemini or OpenAI) receives the text of messages and posts, which can also mention other children. If you prefer not to send the texts to an AI service, choose a local model (e.g. Ollama) or no AI. "
                               "Without AI you only get short notifications, no calendar entries from texts and no daily summary. Choose an AI task (best) or a conversation agent. A conversation agent that may control Home Assistant could in principle be tricked by a message, so prefer an AI task or an agent without control. Empty list? Add an AI integration (e.g. Google Gemini, free)."),
             "funktioner": ("Features", "Choose what PHome Aula should do. Everything not chosen is off. Features marked AI need an AI below."),
             "resume_tid": ("Daily summary from", "Earliest time the summary is sent (it waits for the day's posts until 17:30)."),
@@ -75,7 +75,7 @@ T = {
             "boern": ("Børn", "De børn, der skal følges."),
             "notify": ("Telefoner", "Telefoner, der får beskeder (mobilappens notify-tjenester)."),
             "kalender": ("Kalender", "Valgfri: kalenderen, aktiviteter fra Aula skrives i (fx familiens kalender)."),
-            "ai_task": ("AI", "Valgfri: AI-entitet, der læser beskeder og opslag. Godt at vide: en AI i skyen (fx Google Gemini eller OpenAI) får teksten fra beskeder og opslag, og den kan også nævne andre børn. Foretrækker du, at intet forlader huset, så vælg en lokal model (fx Ollama) eller ingen AI. "
+            "ai_task": ("AI", "Valgfri: AI-entitet, der læser beskeder og opslag. Godt at vide: en AI i skyen (fx Google Gemini eller OpenAI) får teksten fra beskeder og opslag. Teksten kan også nævne andre børn. Vil du ikke sende teksterne til en AI-tjeneste, så vælg en lokal model (fx Ollama) eller ingen AI. "
                               "Uden AI får du kun korte beskeder, ingen aftaler fra tekster og intet dagsresumé. Vælg en AI Task (bedst) eller en samtaleagent. En samtaleagent, der må styre Home Assistant, kan i princippet narres af en besked, så vælg helst en AI Task eller en agent uden styring. Er listen tom? Tilføj en AI-integration (fx Google Gemini, gratis)."),
             "funktioner": ("Funktioner", "Vælg, hvad PHome Aula skal gøre. Det, der ikke er valgt, er slået fra. Funktioner mærket AI kræver en AI nedenfor."),
             "resume_tid": ("Dagens resumé fra kl.", "Tidligste tidspunkt, resuméet sendes (det venter på dagens opslag til kl. 17.30)."),

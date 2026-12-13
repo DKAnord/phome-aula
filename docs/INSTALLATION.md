@@ -93,8 +93,8 @@ en **AI Task**: den svarer altid i den rigtige form og kan ikke styre noget i hu
 > om at gøre noget i huset. Vælg derfor en AI Task eller en samtaleagent, der ikke må styre Home Assistant.
 
 > **Børnedata:** En AI i skyen (fx Google Gemini eller OpenAI) får teksten fra beskeder og opslag – ikke billeder. Teksten kan
-> også nævne andre børn. Foretrækker I, at intet forlader huset, så vælg en lokal model (fx Ollama) eller ingen AI. Uden AI får I
-> stadig besked om nye beskeder, komme/gå, ferie og helligdage.
+> også nævne andre børn. Vil I ikke sende teksterne til en AI-tjeneste, så vælg en lokal model (fx Ollama) eller ingen AI. Uden AI
+> får I stadig korte beskeder om nye Aula-beskeder, ferie og helligdage, og panelet viser komme/gå.
 
 ## 5. Tilføj PHome Aula
 
@@ -172,7 +172,7 @@ Kort, der ikke har noget at vise (fx skole for et børnehavebarn), bliver væk a
 ## 8. Skyggetilstand og ændringer bagefter
 
 Fra start er **Skyggetilstand** slået til: PHome Aula læser og viser alt, men sender ingen beskeder og skriver intet i
-kalendere. Det ses på det orange bånd øverst i panelet. Kig panelet igennem et par dage, og slå den fra, når I er trygge.
+kalendere. En valgt AI læser dog stadig teksterne. Det ses på det orange bånd øverst i panelet. Kig panelet igennem et par dage, og slå den fra, når I er trygge.
 
 Alt kan ændres bagefter: gå til **Indstillinger → Enheder & tjenester → PHome Aula**, og tryk på **tandhjulet**.
 

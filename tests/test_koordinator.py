@@ -64,6 +64,8 @@ async def falsk_ai(call):
 
 
 async def get_events(call):
+    if KAL.get("fejl"):
+        raise RuntimeError("kalender nede")
     eids = call.data["entity_id"]
     return {e: {"events": list(KAL.get(e, []))} for e in ([eids] if isinstance(eids, str) else eids)}
 
@@ -249,6 +251,12 @@ async def main():
     assert [o["summary"] for o in KALD["opret"]] == r["nye"]
     r = await hass.services.async_call("phome_aula", "synk_kalendere", {}, blocking=True, return_response=True)
     assert r["nye"] == [], r
+    # kalenderen kan ikke læses → intet kopieres (ellers dubletter)
+    KAL["fejl"] = True
+    n = len(KALD["opret"])
+    r = await hass.services.async_call("phome_aula", "synk_kalendere", {}, blocking=True, return_response=True)
+    assert r["status"] == "Kalenderen kunne ikke læses" and len(KALD["opret"]) == n, r
+    del KAL["fejl"]
 
     # --- panelets data ---
     await a.opdater()

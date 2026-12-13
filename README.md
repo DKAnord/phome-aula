@@ -107,13 +107,14 @@ AI er valgfri. Uden AI virker det meste stadig – kun det, der kræver, at en t
 ## Børnedata og privatliv
 
 Vælger I en AI i skyen (fx Google Gemini eller OpenAI), får den teksten fra beskeder og opslag – ikke billeder. Teksten kan også
-nævne andre børn. Foretrækker I, at intet forlader huset, så vælg en lokal model (fx Ollama) eller ingen AI. Uden AI får I stadig
-besked om nye beskeder, komme/gå, ferie og helligdage.
+nævne andre børn. Vil I ikke sende teksterne til en AI-tjeneste, så vælg en lokal model (fx Ollama) eller ingen AI. Uden AI får I
+stadig korte beskeder om nye Aula-beskeder, ferie og helligdage, og panelet viser komme/gå.
 
 PHome Aula gemmer kun det, panelet viser (seneste resumé og behandlede opslag), lokalt i Home Assistant.
 
-- **Hvad AI'en får:** børnenes fornavne, institution og stue samt beskedernes og opslagenes tekst – aldrig efternavne, CPR,
-  billeder, komme/gå-tider eller position. Skjult tekst i beskeder sendes ikke, og fødselsdagsinvitationer sendes ikke, når
+- **Hvad AI'en får:** børnenes fornavne, institution og stue, beskedernes og opslagenes tekst med afsenderens navn og – med
+  Skole – ugeplan, opgaver og huskeliste. PHome Aula tilføjer aldrig selv efternavne, CPR, billeder, komme/gå-tider eller
+  position. Skjult tekst i beskeder sendes ikke, og fødselsdagsinvitationer sendes ikke, når
   fødselsdage er slået fra.
 - **AI'en kan ikke styre jeres hjem:** teksten fra Aula markeres som data, AI'ens svar renses for links, og en samtaleagent,
   der må styre Home Assistant, kan ikke vælges. Bedst er en AI Task, som slet ikke kan styre noget.
@@ -158,7 +159,7 @@ platform). It lets an AI of your choice read new Aula messages and posts, writes
 notifications to your phones, makes a daily summary of the children's day, shows planned check-in times, holiday requests
 (with a reminder before the answer deadline), closed days and school data (weekly plan, homework, school meal), and warns about
 unexpected pick-ups. Every feature can be turned on or off. PHome Aula only reads from Aula and never changes anything there. A sidebar panel
-shows the day at a glance. Shadow mode is on by default (nothing is sent or written until you turn it off). A cloud AI
+shows the day at a glance. Shadow mode is on by default (no notifications or calendar entries until you turn it off; a chosen AI still reads the texts). A cloud AI
 receives the text of messages and posts (which can mention other children) – pick a local model or no AI if you prefer.
 
 **Requires** the [Aula integration](https://github.com/scaarup/aula) by scaarup (it handles the MitID login) – big thanks to scaarup. Step-by-step guide with

@@ -186,6 +186,7 @@ class Aula:
             return await self.hass.services.async_call(domæne, tjeneste, data, blocking=True, return_response=svar)
         except Exception as e:  # noqa: BLE001 – fx netværksfejl fra Aula-integrationen lige efter opstart
             _LOGGER.warning("PHome Aula: %s.%s fejlede: %s", domæne, tjeneste, type(e).__name__)
+            _LOGGER.debug("PHome Aula: %s.%s – detaljer", domæne, tjeneste, exc_info=True)
             return None
 
     async def _send(self, titel: str, tekst: str, haster: bool = False, tag: str | None = None) -> None:
@@ -266,9 +267,9 @@ class Aula:
             if not ok and not kun_vigtigt:  # AI'en svarede ikke: beskeden må ikke forsvinde – som uden AI
                 await self._send(f"Aula · {afsender or 'Aula'}", f"{emne}: {ren[:200]}" if emne else ren[:200])
                 return ud
-            if evs and self.o.get(CONF_KALENDER):
-                findes = await self._events([self.o[CONF_KALENDER]], 122)
-                eksisterende = findes.get(self.o[CONF_KALENDER], [])
+            findes = await self._events([self.o[CONF_KALENDER]], 122) if evs and self.o.get(CONF_KALENDER) else {}
+            if self.o.get(CONF_KALENDER) in findes:  # kunne kalenderen ikke læses, oprettes intet (ellers dubletter)
+                eksisterende = findes[self.o[CONF_KALENDER]]
                 for e in evs:
                     d = tolk.kalender_data(e, tolk.beskrivelse(e, resume))
                     start = d.get("start_date") or d["start_date_time"]
@@ -377,8 +378,10 @@ class Aula:
             return {"nye": [], "status": "Ingen kalender valgt"}
         barn_for = self.aula_kalendere()
         aula = await self._events(list(barn_for), 30)
-        findes = (await self._events([kal], 30)).get(kal, [])
-        nye = tolk.synk_nye(aula, barn_for, findes, self.uden_foedselsdage)
+        findes = await self._events([kal], 30)
+        if kal not in findes:  # kunne kalenderen ikke læses, kopieres intet (ellers dubletter)
+            return {"nye": [], "status": "Kalenderen kunne ikke læses"}
+        nye = tolk.synk_nye(aula, barn_for, findes[kal], self.uden_foedselsdage)
         if not proev:
             for n in nye:
                 await self._opret(tolk.synk_data(n))
