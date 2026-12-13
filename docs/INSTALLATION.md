@@ -92,8 +92,8 @@ en **AI Task**: den svarer altid i den rigtige form og kan ikke styre noget i hu
 > **Vigtigt:** En samtaleagent, der må styre Home Assistant, får beskedernes tekst. En ondsindet besked kunne i princippet bede den
 > om at gøre noget i huset. Vælg derfor en AI Task eller en samtaleagent, der ikke må styre Home Assistant.
 
-> ⚠️ **Børnedata:** Med en AI i skyen (fx Google Gemini eller OpenAI) sendes beskeder og opslag fra Aula ud af huset – også
-> tekst om andre børn og voksne (ikke billeder). Vil I undgå det, så vælg en lokal model (fx Ollama) eller ingen AI. Uden AI får I
+> **Børnedata:** En AI i skyen (fx Google Gemini eller OpenAI) får teksten fra beskeder og opslag – ikke billeder. Teksten kan
+> også nævne andre børn. Foretrækker I, at intet forlader huset, så vælg en lokal model (fx Ollama) eller ingen AI. Uden AI får I
 > stadig besked om nye beskeder, komme/gå, ferie og helligdage.
 
 ## 5. Tilføj PHome Aula
