@@ -106,9 +106,11 @@ AI er valgfri. Uden AI virker det meste stadig – kun det, der kræver, at en t
 
 ## Børnedata og privatliv
 
-Beskeder og opslag fra Aula handler om jeres børn. Vælger I en AI i skyen, sendes teksterne dertil (kun teksten, ikke billeder).
-Vil I undgå det, så vælg en lokal model eller ingen AI. PHome Aula gemmer kun det, panelet viser (seneste resumé og behandlede
-opslag), lokalt i Home Assistant.
+> ⚠️ **Med en AI i skyen** (fx Google Gemini eller OpenAI) **sendes beskeder og opslag fra Aula ud af huset** – også tekst om
+> andre børn og voksne (kun teksten, ikke billeder). Vil I undgå det, så vælg en lokal model (fx Ollama) eller ingen AI. Uden AI
+> får I stadig besked om nye beskeder, komme/gå, ferie og helligdage.
+
+PHome Aula gemmer kun det, panelet viser (seneste resumé og behandlede opslag), lokalt i Home Assistant.
 
 - **Hvad AI'en får:** børnenes fornavne, institution og stue samt beskedernes og opslagenes tekst – aldrig efternavne, CPR,
   billeder, komme/gå-tider eller position. Skjult tekst i beskeder sendes ikke, og fødselsdagsinvitationer sendes ikke, når
@@ -156,8 +158,9 @@ platform). It lets an AI of your choice read new Aula messages and posts, writes
 notifications to your phones, makes a daily summary of the children's day, shows planned check-in times, holiday requests
 (with a reminder before the answer deadline), closed days and school data (weekly plan, homework, school meal), and warns about
 unexpected pick-ups. Every feature can be turned on or off. PHome Aula only reads from Aula and never changes anything there. A sidebar panel
-shows the day at a glance. Shadow mode is on by default (nothing is sent or written until you turn it off). Message texts are
-sent to the AI you choose – pick a local model if you prefer.
+shows the day at a glance. Shadow mode is on by default (nothing is sent or written until you turn it off). **With a cloud
+AI, messages and posts from Aula leave your home – including text about other children and adults.** Pick a local model or
+no AI if you prefer.
 
 **Requires** the [Aula integration](https://github.com/scaarup/aula) by scaarup (it handles the MitID login) – big thanks to scaarup. Step-by-step guide with
 pictures (Danish): [docs/INSTALLATION.md](docs/INSTALLATION.md).
