@@ -38,7 +38,7 @@
   const dage = (ind, ud, fri) => [0, 1, 2, 3, 4, 5, 6].map((i) => ({ dato: d(i), ind: i === fri ? "" : ind, ud: i === fri ? "" : ud, ferie: i === fri }));
   const attr = {
     // Ida går i børnehave, Bo i 2.A med SFO (komme/gå), Liv i 5.B uden komme/gå (status n/a → intet statuskort)
-    boern: [{ fornavn: "Ida", institution: "Solsikken", gruppe: "Mariehønen", status: "Kommet", ind: "07:30", ud: null },
+    boern: [{ fornavn: "Ida", institution: "Solsikken", gruppe: "Mariehønen", ikon: "🐞", status: "Kommet", ind: "07:30", ud: null },
             { fornavn: "Bo", institution: "Skovskolen", gruppe: "2.A", status: "Gået", ind: "08:00", ud: "13:45" },
             { fornavn: "Liv", institution: "Skovskolen", gruppe: "5.B", status: "n/a", ind: null, ud: null }].filter((b) => navne.includes(b.fornavn)),
     besked: valg.ren ? { emne: "Juleklip", afsender: "Pædagog A", tekst: "Husk at tage en saks med i morgen. Tak!" }  // #ren: til README-billeder
@@ -46,7 +46,7 @@
     seneste: { afsender: "Pædagog B", emne: "Skovtur", resume: "Skovtur i morgen 9–13. Pak madpakke og drikkedunk.", tid: t(3) },
     resume: { dato: d(0), tekst: "Ida har klippet julepynt og været på legepladsen i sneen. Bo har haft matematik med terninger.",
               husk: "Tilmeld juleafslutning inden fredag", tilstede: "Ida kom kl. 07.30 og er der stadig.", opslag: 2, billeder: 5 },
-    aftaler: [{ dato: d(0), tid: "Hele dagen", navn: "Ida · Nissedag", medbring: "" },
+    aftaler: [{ dato: d(0), tid: "Hele dagen", navn: "Ida · Nissedag", medbring: "" }, { dato: d(9), tid: "09.00", navn: "Ida · Teater", medbring: "" },
               { dato: d(1), tid: "09.00", navn: "Skovtur", medbring: "Madpakke og drikkedunk" },
               { dato: d(1), tid: "Hele dagen", navn: "Svømning", medbring: "" },
               { dato: d(3), tid: "10.00", navn: "Juleafslutning", medbring: "" }],
@@ -60,7 +60,7 @@
             { id: 3, barn: "Bo", titel: "Juleferie i SFO", fra: d(9), til: d(18), frist: d(4), mangler: true, note: "" }].filter((f) => navne.includes(f.barn)),
     lukket: [{ kode: "X", fra: d(2), til: d(2), titel: "Personaledag" }],
     // De næste 14 dage, der ikke er almindelige hverdage (weekend efter den rigtige ugedag; resten opdigtet)
-    fridage: Array.from({ length: 14 }, (_, i) => ({ dato: d(i), ...({ 2: { navn: "Personaledag", slags: "lukket" }, 3: { navn: "Juleaften", slags: "tjek" },
+    fridage: Array.from({ length: 21 }, (_, i) => ({ dato: d(i), ...({ 2: { navn: "Personaledag", slags: "lukket" }, 3: { navn: "Juleaften", slags: "tjek" },
       4: { navn: "Juledag", slags: "helligdag" }, 5: { navn: "2. juledag", slags: "helligdag" } }[i]
       || ([0, 6].includes(new Date(d(i) + "T12:00").getDay()) ? { navn: "", slags: "weekend" } : {})) })).filter((f) => f.slags),
     skole: kun({ Bo: { skolemad: "Lasagne", opgaver: [{ titel: "Læs side 10–12", dato: d(1), fag: "Dansk", indhold: "" }],

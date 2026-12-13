@@ -417,3 +417,22 @@ def skole(a: dict, i_dag: date) -> dict:
     if a.get("skolemad_today"):
         ud["skolemad"] = ren(a["skolemad_today"])[:120]
     return ud
+
+
+# Stuens navn → emoji (første træf vinder: "solsikke" før "sol"). Kun et gæt – familien kan ændre det under Indstillinger.
+_IKONER = [(r"hjort|rådyr|bambi", "🦌"), (r"mariehøn", "🐞"), (r"solsikk", "🌻"), (r"sol(?:str|skin|en\b|\b)", "☀️"),
+           (r"bjørn|bamse", "🐻"), (r"ræv", "🦊"), (r"frø", "🐸"), (r"\bbi(?:er|en|stade)|humlebi|bikube", "🐝"), (r"ugle", "🦉"),
+           (r"egern", "🐿️"), (r"pindsvin", "🦔"), (r"sommerfugl", "🦋"), (r"snegl", "🐌"), (r"fisk", "🐟"), (r"\bmus", "🐭"),
+           (r"kanin|hare", "🐰"), (r"skildpadd", "🐢"), (r"myre", "🐜"), (r"løve", "🦁"), (r"elefant", "🐘"), (r"pingvin", "🐧"),
+           (r"\bænd|\band(?:e|er)\b|ælling", "🦆"), (r"hest|pony|føl", "🐴"), (r"\bfår|\blam(?:me)?\b", "🐑"), (r"regnbue", "🌈"),
+           (r"stjern", "⭐"), (r"måne", "🌙"), (r"svamp|fluesvamp", "🍄"), (r"kløver", "🍀"), (r"blomst|rose|tulipan", "🌸"),
+           (r"hval(?!p)", "🐳"), (r"delfin", "🐬"), (r"blæksprutte", "🐙"), (r"krabbe", "🦀"), (r"larve", "🐛"), (r"tiger", "🐯"),
+           (r"\babe|aber\b", "🐵"), (r"giraf", "🦒"), (r"dino", "🦕"), (r"drage", "🐉"), (r"krokodill", "🐊"), (r"haj", "🦈"),
+           (r"ulv", "🐺"), (r"gris", "🐷"), (r"\bkat|killing", "🐱"), (r"hund|hvalp", "🐶"), (r"svane", "🦢"), (r"\børn", "🦅"),
+           (r"panda", "🐼"), (r"koala", "🐨"), (r"spurv|fugl|mejse", "🐦"), (r"træ|skov", "🌳"), (r"trold", "🧌")]
+
+
+def gaet_ikon(stue: str) -> str:
+    """Emoji ud fra stuens navn ("Hjortestuen" → 🦌) – "" hvis intet passer (så viser panelet forbogstavet)."""
+    s = (stue or "").lower()
+    return next((e for m, e in _IKONER if re.search(m, s)), "")

@@ -78,6 +78,10 @@
           "skygge": "Read and show everything, but send nothing and write nothing to calendars."
         }
       },
+      "ikoner": {
+        "title": "Icons",
+        "description": "One emoji per child, shown in the Aula panel instead of the first letter (e.g. 🦌 for the Deer group). The suggestion is guessed from the group name. Leave a field empty to show the first letter."
+      },
       "steder": {
         "title": "Where is the institution?",
         "description": "We looked up {institutioner} on OpenStreetMap. Check the pin on the map and move it if needed. The circle is how close counts as 'at the institution'. Only the institution's name and municipality were sent to OpenStreetMap.{advarsel}"

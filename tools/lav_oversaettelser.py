@@ -48,6 +48,8 @@ T = {
         },
         "steder": ("Where is the institution?", "We looked up {institutioner} on OpenStreetMap. Check the pin on the map and move it if needed. "
                    "The circle is how close counts as 'at the institution'. Only the institution's name and municipality were sent to OpenStreetMap.{advarsel}"),
+        "ikoner": ("Icons", "One emoji per child, shown in the Aula panel instead of the first letter (e.g. 🦌 for the Deer group). "
+                   "The suggestion is guessed from the group name. Leave a field empty to show the first letter."),
         "sensor": "Aula",
         "ikke_klar": "PHome Aula is not set up or not started.",
         "aula_mangler_ex": "The Aula integration is not started yet.",
@@ -103,6 +105,8 @@ T = {
         },
         "steder": ("Hvor ligger institutionen?", "Vi har slået {institutioner} op i OpenStreetMap. Tjek nålen på kortet, og flyt den, hvis den "
                    "står forkert. Cirklen er, hvor tæt på der tæller som 'ved institutionen'. Kun institutionens navn og kommune blev sendt til OpenStreetMap.{advarsel}"),
+        "ikoner": ("Ikoner", "Én emoji pr. barn, som vises i Aula-panelet i stedet for forbogstavet (fx 🦌 for Hjortestuen). "
+                   "Forslaget er gættet ud fra stuens navn. Lad et felt være tomt for at vise forbogstavet."),
         "sensor": "Aula",
         "ikke_klar": "PHome Aula er ikke sat op eller ikke startet.",
         "aula_mangler_ex": "Aula-integrationen er ikke startet endnu.",
@@ -127,7 +131,8 @@ def byg(t: dict) -> dict:
     steder = {"title": t["steder"][0], "description": t["steder"][1]}
     return {
         "config": {"step": {"user": trin, "steder": steder}, "abort": t["abort"], "error": t["fejl"]},
-        "options": {"step": {"init": {"title": t["titel"], "data": felter, "data_description": hjaelp}, "steder": steder}, "error": t["fejl"]},
+        "options": {"step": {"init": {"title": t["titel"], "data": felter, "data_description": hjaelp},
+                              "ikoner": {"title": t["ikoner"][0], "description": t["ikoner"][1]}, "steder": steder}, "error": t["fejl"]},
         "entity": {"sensor": {"status": {"name": t["sensor"]}}},
         "selector": {"funktioner": {"options": {k: t["funk"][k] for k in FUNK}}, "tema": {"options": t["temaer"]}},
         "exceptions": {"ikke_klar": {"message": t["ikke_klar"]}, "aula_mangler": {"message": t["aula_mangler_ex"]}},

@@ -53,7 +53,7 @@ class Status(SensorEntity):
             "tider": {b["fornavn"]: a.v["tider"].get(b["id"], []) for b in a.boern} if a.har("fremmoede") else {},
             "ferie": [f | {"barn": next((b["fornavn"] for b in a.boern if b["id"] == f["barn"]), "")} for f in a.v["ferie"]] if a.har("ferie") else [],
             "lukket": a.v["lukket"] if a.har("ferie") else [],
-            "fridage": tolk.fridage(dt_util.now().date(), 14, a.v.get("lukket", [])) if a.har("helligdage") else [],
+            "fridage": tolk.fridage(dt_util.now().date(), 21, a.v.get("lukket", [])) if a.har("helligdage") else [],
             "skole": a.skole(), "uge": a.t["uge"] if a.har("skole") else {},
             "indstillinger": {"skygge": a.skygge, "ai": bool(o.get(CONF_AI)), "kalender": o.get(CONF_KALENDER),
                               "funktioner": [f for f in FUNKTIONER if a.har(f)], "resume": a.har("resume") and bool(o.get(CONF_AI)),

@@ -428,6 +428,19 @@ async def main():
     a.meld()
     assert isinstance(hass.states.get("sensor.phome_aula").attributes["fridage"], list)
 
+    # --- ikoner: gættet ud fra stuen, kan ændres under Indstillinger (eget trin) ---
+    assert entry.runtime_data.status()[0]["ikon"] == "🐞"
+    r = await hass.config_entries.options.async_init(entry.entry_id)
+    r = await hass.config_entries.options.async_configure(r["flow_id"], {k: v for k, v in entry.options.items() if k in (
+        "boern", "funktioner", "notify", "kalender", "ai_task", "resume_tid", "tema", "skygge")} | {"boern": ["11"]})
+    assert r["step_id"] == "ikoner" and "Ida Test Jensen" in str(r["data_schema"].schema), r
+    r = await hass.config_entries.options.async_configure(r["flow_id"], {"Ida Test Jensen": " 🦌 "})
+    if r["type"] == "form":  # afhentningsvagten er slået til: stedet bekræftes
+        r = await hass.config_entries.options.async_configure(r["flow_id"], {k: v for k, v in entry.options["steder"].items()})
+    assert r["type"] == "create_entry" and entry.options["ikoner"] == {"11": "🦌"}, r
+    await vent(hass)
+    assert entry.runtime_data.status()[0]["ikon"] == "🦌"
+
     # --- diagnostik: tal og tilstande, aldrig navne, steder eller entitets-id'er ---
     diag = await (await (await loader.async_get_integration(hass, "phome_aula")).async_get_platform("diagnostics")) \
         .async_get_config_entry_diagnostics(hass, entry)

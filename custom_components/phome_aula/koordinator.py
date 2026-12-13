@@ -18,7 +18,7 @@ from homeassistant.util import dt as dt_util, slugify
 
 from . import prompt, sted, tolk
 from .const import (
-    AULA, BESKED_SENSOR, CONF_AFHENTERE, CONF_AI, CONF_BOERN, CONF_FUNKTIONER, CONF_IGNORER, CONF_KALENDER, CONF_NOTIFY, CONF_PERSONER,
+    AULA, BESKED_SENSOR, CONF_AFHENTERE, CONF_AI, CONF_BOERN, CONF_FUNKTIONER, CONF_IGNORER, CONF_IKONER, CONF_KALENDER, CONF_NOTIFY, CONF_PERSONER,
     CONF_RESUME_TID, CONF_SKYGGE, CONF_STEDER, CONF_VOKSNE, DOMAIN, FERIE_VARSEL_DAGE, GAAET, OPSLAG_FRA, OPSLAG_TIL, RESUME_SENEST,
     FRIDAG_KL, RESUME_SLUT, STANDARD_FUNKTIONER, STANDARD_RESUME_TID, UGE_OVERBLIK, VED_MINUTTER,
 )
@@ -292,12 +292,14 @@ class Aula:
     # ---------- dagens resumé ----------
     def status(self) -> list[dict]:
         ud = []
+        ikoner = self.o.get(CONF_IKONER) or {}
         for b in self.boern:
             s = self.hass.states.get(self.barn_sensor(b["id"]) or "")
             a = s.attributes if s else {}
             ud.append({"fornavn": b["fornavn"], "institution": b["institution"], "gruppe": b.get("gruppe", ""),
                        "status": s.state if s else "unavailable", "ind": a.get("checkInTime"), "ud": a.get("checkOutTime"),
-                       "exit_with": a.get("exitWith")})
+                       "exit_with": a.get("exitWith"),
+                       "ikon": ikoner.get(str(b["id"]), tolk.gaet_ikon(b.get("gruppe", "")))})
         return ud
 
     async def dagens_resume(self, tvang: bool = False, proev: bool = False) -> dict:
@@ -372,12 +374,12 @@ class Aula:
 
     # ---------- fremmøde, ferie og lukkedage ----------
     async def hent_fremmoede(self) -> None:
-        """Planlagte komme/gå-tider (7 dage), ferieanmodninger og lukkedage – kun det, der er slået til, og kun GET."""
+        """Planlagte komme/gå-tider (14 dage), ferieanmodninger og lukkedage – kun det, der er slået til, og kun GET."""
         i_dag = dt_util.now().date()
         ids = "&".join(f"childIds[]={b['id']}" for b in self.boern)
         if self.har("fremmoede"):
             r = await self._api("?method=presence.getPresenceTemplates&" + "&".join(f"filterInstitutionProfileIds[]={b['id']}" for b in self.boern)
-                                + f"&fromDate={i_dag.isoformat()}&toDate={(i_dag + timedelta(days=6)).isoformat()}")
+                                + f"&fromDate={i_dag.isoformat()}&toDate={(i_dag + timedelta(days=13)).isoformat()}")  # 2 uger: ugekortets pile
             if r is not None:
                 self.v["tider"] = tolk.tider(r)
         if self.har("ferie"):

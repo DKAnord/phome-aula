@@ -22,9 +22,10 @@ function pak(aftaler, dato) {
   return r;
 }
 
-function uge(aftaler, nu) {
-  return Array.from({ length: 7 }, (_, i) => {
-    const d = plusDage(nu, i);
+// fra = dage frem (0, 7 eller 14): i er dage fra i dag, så "I dag"/"I morgen" kun står i den første uge
+function uge(aftaler, nu, fra = 0) {
+  return Array.from({ length: 7 }, (_, n) => {
+    const i = fra + n, d = plusDage(nu, i);
     return { i, dag: d.getDate(), navn: i === 0 ? "I dag" : i === 1 ? "I morgen" : DAGE[d.getDay()], aftaler: aftaler.filter((e) => e.dato === iso(d)) };
   });
 }
@@ -139,7 +140,9 @@ h1{font-size:24px;line-height:1.15;margin:0;font-weight:800}
 .ik{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .mrk{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--s);background:color-mix(in srgb,var(--a) 24%,transparent);color:var(--t)}
 .mrk .ik{width:18px;height:18px}
+.pil{margin:0 0 0 4px;padding:2px 11px;font-size:16px;line-height:1.3}
 .mrk.rund{width:36px;height:36px;background:var(--a);color:#fff;font-size:19px;font-weight:800;box-shadow:0 0 0 2px var(--kb)}
+.mrk.rund.emo{background:var(--kb);font-size:23px;font-weight:400;box-shadow:0 0 0 2px var(--a)}
 .lille{font-size:11.5px;line-height:1.35;letter-spacing:1.1px;text-transform:uppercase;font-weight:700;color:var(--t)}
 .hj{margin-left:auto;text-align:right;white-space:nowrap;font-weight:500;color:var(--mut)}
 .stor{font-size:24px;font-weight:800;line-height:1.15;margin-top:1px}
@@ -242,13 +245,15 @@ class PHomeAulaPanel extends (typeof HTMLElement !== "undefined" ? HTMLElement :
     const aftaler = a.aftaler || [], boern = a.boern || [], flere = boern.length > 1;
     // Flere børn: hvert barn sin farve (rækkefølgen i boern) på egne kort, prikker og navne. Ét barn: ingen navne-mærker.
     const bf = (navn) => { const i = boern.findIndex((b) => b.fornavn === navn); return flere && i >= 0 ? " b" + (i % 4) : ""; };
-    const rund = (navn) => `<span class="mrk rund">${esc(String(navn || "?").charAt(0).toUpperCase())}</span>`;
+    const emo = (navn) => (boern.find((b) => b.fornavn === navn) || {}).ikon || "";  // barnets emoji (Indstillinger → Ikoner), ellers forbogstavet
+    const rund = (navn) => emo(navn) ? `<span class="mrk rund emo">${esc(emo(navn))}</span>`
+      : `<span class="mrk rund">${esc(String(navn || "?").charAt(0).toUpperCase())}</span>`;
     const barn = (navn) => `<span class="barn${bf(navn)}"><i></i>${esc(navn)}</span>`;
     const dato = nu.toLocaleDateString("da-DK", { weekday: "long", day: "numeric", month: "long" });
     const time = nu.getHours(), hilsen = time < 5 ? "God nat" : time < 10 ? "God morgen" : time < 12 ? "God formiddag" : time < 18 ? "God eftermiddag" : time < 23 ? "God aften" : "God nat";
     const til = (har("fremmoede") ? boern : []).filter((b) => b.status !== "n/a").map((b) => [b, lige_nu(b, nu)]);  // n/a: institutionen bruger ikke komme/gå (typisk skolebørn)
     h += `<header><span class="logo">${LOGO}</span><div><h1>${hilsen}</h1><div class="dato">${esc(dato)}</div></div>${til.length
-      ? `<div class="piller">${til.map(([b, l]) => `<span class="pille${bf(b.fornavn)}"><i></i><b>${esc(b.fornavn)}</b> ${esc(l.tekst)}</span>`).join("")}</div>` : ""}</header>`;
+      ? `<div class="piller">${til.map(([b, l]) => `<span class="pille${bf(b.fornavn)}">${emo(b.fornavn) ? esc(emo(b.fornavn)) : "<i></i>"}<b>${esc(b.fornavn)}</b> ${esc(l.tekst)}</span>`).join("")}</div>` : ""}</header>`;
     if (ind.skygge) h += `<div class="skygge">Skyggetilstand: PHome Aula viser alt, men sender ingen beskeder og skriver intet i kalenderen. Slå den fra under Indstillinger → PHome Aula.</div>`;
 
     const status = til.map(([b, l]) => {
@@ -285,7 +290,9 @@ class PHomeAulaPanel extends (typeof HTMLElement !== "undefined" ? HTMLElement :
     if (sn.resume && (nu - new Date(sn.tid)) < 3 * 864e5) h += `<div class="kort a2">${hoved(ikon("klokke"), "Seneste vigtige besked", esc(opslagTid(sn.tid, nu)))}
       <div style="font-weight:700">${esc(sn.emne || "")}</div><div class="mut" style="font-size:12.5px">${esc(sn.afsender)}</div><p>${esc(sn.resume)}</p></div>`;
 
-    h += `<div class="kort">${hoved(ikon("uge"), "Ugen" + (ind.kalender ? "" : " · fra Aula"))}<div class="uge">${uge(aftaler, nu).map((d) => {
+    const fra = this._uge || 0;  // pilene: denne uge, næste uge, om 2 uger (aftalerne hentes 21 dage frem)
+    const pile = `<button class="pil" data-uge="-7" aria-label="Forrige uge"${fra ? "" : " disabled"}>‹</button><button class="pil" data-uge="7" aria-label="Næste uge"${fra < 14 ? "" : " disabled"}>›</button>`;
+    h += `<div class="kort">${hoved(ikon("uge"), ["Ugen", "Næste uge", "Om 2 uger"][fra / 7] + (ind.kalender ? "" : " · fra Aula"), pile)}<div class="uge">${uge(aftaler, nu, fra).map((d) => {
       const dato = iso(plusDage(nu, d.i)), fd = (a.fridage || []).find((x) => x.dato === dato) || {};
       const luk = lukketPaa(a.lukket, dato), lukket = luk || fd.slags === "lukket";
       const tid = boern.map((b) => [b.fornavn, planlagt(a.tider, b.fornavn, dato)]).filter((x) => x[1]);
@@ -328,13 +335,16 @@ class PHomeAulaPanel extends (typeof HTMLElement !== "undefined" ? HTMLElement :
     h += `<p class="fod"><a href="https://www.aula.dk" target="_blank" rel="noopener">Åbn Aula</a>${ind.kalender ? `<a href="/calendar">Kalender</a>` : ""}</p>`;
     if (ind.ai_fejl) h += `<p class="mut" style="font-size:12px">Sidste AI-fejl: ${esc(ind.ai_fejl)}</p>`;
     h += `</div></div>`;
-    const rul = (this.shadowRoot.querySelector(".uge") || {}).scrollLeft;  // behold ugens vandrette rul på mobil, når sensoren opdaterer
+    const rul = this._skift ? 0 : (this.shadowRoot.querySelector(".uge") || {}).scrollLeft;
+    this._skift = false;  // behold ugens vandrette rul på mobil, når sensoren opdaterer
     this.vis(h);
     const uge_el = this.shadowRoot.querySelector(".uge");
     if (rul && uge_el) uge_el.scrollLeft = rul;
     this.shadowRoot.querySelectorAll(".ny .kort").forEach((k, i) => { k.style.animationDelay = i * 45 + "ms"; });
     const k = this.shadowRoot.querySelector("#resume");
     if (k) k.addEventListener("click", () => this.resume());
+    this.shadowRoot.querySelectorAll(".pil").forEach((b) => b.addEventListener("click", () => {
+      this._uge = Math.max(0, Math.min(14, (this._uge || 0) + +b.dataset.uge)); this._skift = true; this.tegn(); }));
   }
 }
 

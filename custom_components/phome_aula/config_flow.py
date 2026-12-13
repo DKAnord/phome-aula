@@ -13,7 +13,7 @@ from homeassistant.helpers import selector as sel
 
 from . import sted, tolk
 from .const import (
-    AULA, CONF_AFHENTERE, CONF_AI, CONF_BOERN, CONF_FUNKTIONER, CONF_IGNORER, CONF_KALENDER, CONF_NOTIFY, CONF_PERSONER, CONF_RESUME_TID,
+    AULA, CONF_AFHENTERE, CONF_AI, CONF_BOERN, CONF_IKONER, CONF_FUNKTIONER, CONF_IGNORER, CONF_KALENDER, CONF_NOTIFY, CONF_PERSONER, CONF_RESUME_TID,
     CONF_SKYGGE, CONF_STEDER, CONF_TEMA, CONF_VOKSNE, DOMAIN, TEMAER, FUNKTIONER, STANDARD_FUNKTIONER, STANDARD_RESUME_TID,
 )
 
@@ -146,8 +146,19 @@ class Indstillinger(_Steder, OptionsFlow):
         if user_input is not None:
             self._valg, fejl = _gem(user_input, boern)
             if not fejl:
-                return await self.async_step_steder()
+                return await self.async_step_ikoner()
         return self.async_show_form(step_id="init", data_schema=_schema(self.hass, boern, dict(self.config_entry.options)), errors=fejl)
+
+    async def async_step_ikoner(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Én emoji pr. barn (feltet hedder barnets navn). Forslaget gættes ud fra stuen; tomt felt = forbogstavet."""
+        boern = self._valg[CONF_BOERN]
+        gemt = self.config_entry.options.get(CONF_IKONER) or {}
+        nu = {str(b["id"]): gemt.get(str(b["id"]), tolk.gaet_ikon(b.get("gruppe", ""))) for b in boern}
+        if user_input is not None:
+            self._valg[CONF_IKONER] = {str(b["id"]): str(user_input.get(b["navn"]) or "").strip()[:8] for b in boern}
+            return await self.async_step_steder()
+        return self.async_show_form(step_id="ikoner", data_schema=vol.Schema({
+            vol.Optional(b["navn"], description={"suggested_value": nu[str(b["id"])]}): sel.TextSelector() for b in boern}))
 
     async def async_step_steder(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         return await self._steder_trin("steder", user_input, self.config_entry.options.get(CONF_STEDER) or {},

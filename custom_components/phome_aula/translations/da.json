@@ -78,6 +78,10 @@
           "skygge": "Læs og vis alt, men send intet og skriv intet i kalendere."
         }
       },
+      "ikoner": {
+        "title": "Ikoner",
+        "description": "Én emoji pr. barn, som vises i Aula-panelet i stedet for forbogstavet (fx 🦌 for Hjortestuen). Forslaget er gættet ud fra stuens navn. Lad et felt være tomt for at vise forbogstavet."
+      },
       "steder": {
         "title": "Hvor ligger institutionen?",
         "description": "Vi har slået {institutioner} op i OpenStreetMap. Tjek nålen på kortet, og flyt den, hvis den står forkert. Cirklen er, hvor tæt på der tæller som 'ved institutionen'. Kun institutionens navn og kommune blev sendt til OpenStreetMap.{advarsel}"

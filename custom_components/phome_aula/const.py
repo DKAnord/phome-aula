@@ -22,6 +22,7 @@ CONF_FUNKTIONER = "funktioner"  # de funktioner, familien vil have (resten er sl
 FUNKTIONER = ("beskeder", "opslag", "resume", "fremmoede", "afhentning", "ferie", "skole", "helligdage", "synk", "foedselsdage")
 STANDARD_FUNKTIONER = [f for f in FUNKTIONER if f != "synk"]
 CONF_TEMA = "tema"
+CONF_IKONER = "ikoner"  # barn-id → emoji i panelet ("" = forbogstavet). Mangler barnet: gættes ud fra stuen (tolk.gaet_ikon)
 TEMAER = ("taskehuset", "solnedgang", "hav")  # panelets farvetemaer; første er standard
 CONF_SKYGGE = "skygge"  # True: læser og viser alt, men sender ingen beskeder og skriver intet i kalenderen
 

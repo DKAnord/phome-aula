@@ -145,4 +145,8 @@ assert s == [("naeste_uge", [{"dato": "2026-05-14", "navn": "Kristi himmelfartsd
 assert tolk.fridag_beskeder(_d(2026, 5, 17), []) == []  # søndag uden fridage næste uge (2. pinse er mandag 25/5)
 assert tolk.fridag_beskeder(_d(2026, 5, 24), [])[0][1][0]["navn"] == "2. pinsedag"  # mandags-helligdag nævnes søndag
 
+for stue, e in (("Hjortestuen", "🦌"), ("Mariehønen", "🐞"), ("Solsikken", "🌻"), ("Solstrålerne", "☀️"), ("Hvalpene", "🐶"),
+                ("Børnehavegruppen", ""), ("Ørnene", "🦅"), ("2.A", ""), ("", "")):
+    assert tolk.gaet_ikon(stue) == e, (stue, tolk.gaet_ikon(stue))
+
 print("test_tolk: ok")
