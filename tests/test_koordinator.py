@@ -428,6 +428,15 @@ async def main():
     a.meld()
     assert isinstance(hass.states.get("sensor.phome_aula").attributes["fridage"], list)
 
+    # --- diagnostik: tal og tilstande, aldrig navne, steder eller entitets-id'er ---
+    diag = await (await (await loader.async_get_integration(hass, "phome_aula")).async_get_platform("diagnostics")) \
+        .async_get_config_entry_diagnostics(hass, entry)
+    tekst = json.dumps(diag, ensure_ascii=False)
+    assert diag["boern"] == [{"sensor": True, "tilstand": "Gået", "komme_gaa": False}], diag["boern"]  # sidst sat uden institutionProfileId
+    assert diag["aula_api_call"] and "helligdage" in diag["indstillinger"]["funktioner"], diag
+    for privat in ("Ida", "Anne", "Solsikken", "solsikken", "Mariehønen", "Pædagog", "T999", "55.", "person.", "sensor.", "familie"):
+        assert privat not in tekst, (privat, tekst)
+
     # --- genindlæs + fjern: panelet og tjenester fejler pænt ---
     assert await hass.config_entries.async_unload(entry.entry_id)
     try:

@@ -37,7 +37,7 @@ function lige_nu(b, nu) {
   let tekst, under, slags;
   if (["unavailable", "unknown"].includes(b.status)) [tekst, under, slags] = ["Ukendt lige nu", "Aula svarer ikke", "mut"];
   else if (gaaet) [tekst, under, slags] = ["Gået hjem kl. " + KL(b.ud), "Kom kl. " + KL(b.ind) + " · gik kl. " + KL(b.ud), "mut"];
-  else if (til) [tekst, under, slags] = [b.institution ? "I " + b.institution : "Kommet", "Kom kl. " + KL(b.ind), "ok"];
+  else if (til) [tekst, under, slags] = [["På tur", "Sover"].includes(b.status) ? b.status : b.institution ? "I " + b.institution : "Kommet", "Kom kl. " + KL(b.ind), "ok"];
   else [tekst, under, slags] = [b.status || "Ukendt", b.institution, "warn"];
   const pc = (m) => Math.max(0, Math.min(100, ((m - 360) / (1020 - 360)) * 100));
   const fra = ind !== null ? pc(ind) : 0, til_ = ind !== null ? pc(gaaet && ud !== null ? ud : nm) : 0;

@@ -1,0 +1,43 @@
+"""Diagnostik-download (Indstillinger → Enheder og tjenester → PHome Aula → ⋮ → Download diagnostik) til fejlrapporter.
+
+Kun det, der står her, kommer med – tal, indstillinger og tilstande. Aldrig navne, beskeder, institutioner, steder,
+personer eller entitets-id'er (Aulas sensorer bærer barnets og institutionens navn).
+"""
+from __future__ import annotations
+
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import __version__
+from homeassistant.core import HomeAssistant
+from homeassistant.loader import async_get_integration
+
+from .const import (AULA, BESKED_SENSOR, CONF_AFHENTERE, CONF_IGNORER, CONF_KALENDER, CONF_NOTIFY, CONF_PERSONER,
+                    CONF_RESUME_TID, CONF_STEDER, CONF_TEMA, CONF_VOKSNE, DOMAIN, FUNKTIONER)
+
+
+async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ConfigEntry) -> dict:
+    a = entry.runtime_data
+    o = a.o
+    besked = hass.states.get(BESKED_SENSOR)
+    boern = []
+    for b in a.boern:
+        s = (eid := a.barn_sensor(b["id"])) and hass.states.get(eid)
+        boern.append({"sensor": bool(eid), "tilstand": s.state if s else None,
+                      "komme_gaa": bool(s and s.attributes.get("institutionProfileId"))})
+    return {
+        "phome_aula": (await async_get_integration(hass, DOMAIN)).version,
+        "home_assistant": __version__,
+        "aula_api_call": hass.services.has_service(AULA, "api_call"),
+        "besked_sensor": besked.state if besked else None,
+        "indstillinger": {"funktioner": [f for f in FUNKTIONER if a.har(f)],
+                          "skygge": a.skygge, "tema": o.get(CONF_TEMA), "resume_tid": o.get(CONF_RESUME_TID), "ai": bool(a.ai),
+                          "kalender": bool(o.get(CONF_KALENDER)), "telefoner": len(o.get(CONF_NOTIFY) or []),
+                          "voksne": len(o.get(CONF_VOKSNE) or []), "steder": len(o.get(CONF_STEDER) or {}),
+                          "personer": len(o.get(CONF_PERSONER) or []), "ignorer": bool(o.get(CONF_IGNORER)),
+                          "afhentere": bool(o.get(CONF_AFHENTERE))},
+        "boern": boern,
+        "data": {k: len(v) for k, v in a.v.items() if isinstance(v, (list, dict))},
+        "tilstand": {"foerste": a.t.get("foerste"), "behandlede_opslag": len(a.t.get("set_ids") or []),
+                     "resume_dato": a.t.get("resume_dato"), "uge_dato": a.t.get("uge_dato")},
+        "ai_fejl": bool(a.ai_fejl),  # teksten kan gengive beskedens indhold
+        "stoppet": a.stoppet,
+    }
