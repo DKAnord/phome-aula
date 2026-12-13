@@ -45,6 +45,7 @@
     },
     "error": {
       "mindst_et_barn": "Choose at least one child.",
+      "ikke_emoji": "Use one emoji (no letters or digits).",
       "styrer": "This conversation agent may control Home Assistant. A message could trick it into doing something in your home. Choose an AI task or an agent without control."
     }
   },
@@ -90,6 +91,7 @@
     },
     "error": {
       "mindst_et_barn": "Choose at least one child.",
+      "ikke_emoji": "Use one emoji (no letters or digits).",
       "styrer": "This conversation agent may control Home Assistant. A message could trick it into doing something in your home. Choose an AI task or an agent without control."
     }
   },

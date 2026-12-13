@@ -8,6 +8,9 @@ from datetime import date, datetime, time, timedelta
 
 FOEDSELSDAG = re.compile(r"f[øo]dsel|f[øo]delsdag|🎂|birthday|fylder", re.IGNORECASE)
 _TAG = re.compile(r"<[^>]+>")
+# skjult indhold (display:none, script, style) – forældrene ser det ikke i Aula, så AI'en skal heller ikke
+_SKJULT = re.compile(r"<(script|style)\b.*?</\1>|<(\w+)\b[^>]*display\s*:\s*none[^>]*>.*?</\2>", re.I | re.S)
+_FOEDSELSDAG = re.compile(r"fødselsdag|fødselsdagsfest|\bfylder \d", re.I)
 _MELLEMRUM = re.compile(r"\s+")
 MAKS_EVENTS = 4
 MAKS_SYNK = 25
@@ -16,7 +19,12 @@ MAKS_SKEMA = 12  # flere skemalektioner end dette på 30 dage kopieres ikke (vil
 
 def ren(tekst: object) -> str:
     """HTML → én linje tekst."""
-    return _MELLEMRUM.sub(" ", _TAG.sub(" ", str(tekst or ""))).strip()
+    return _MELLEMRUM.sub(" ", _TAG.sub(" ", _SKJULT.sub(" ", str(tekst or "")))).strip()
+
+
+def foedselsdag(tekst: str) -> bool:
+    """Handler teksten om en fødselsdag (invitationer rummer ofte adresse og telefonnummer)?"""
+    return bool(_FOEDSELSDAG.search(tekst))
 
 
 def fingeraftryk(emne: object, afsender: object, tekst: object) -> str:

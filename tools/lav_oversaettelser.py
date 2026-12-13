@@ -34,6 +34,7 @@ T = {
             "ingen_boern": "Aula found no children on your login.",
         },
         "fejl": {"mindst_et_barn": "Choose at least one child.",
+                 "ikke_emoji": "Use one emoji (no letters or digits).",
                  "styrer": "This conversation agent may control Home Assistant. A message could trick it into doing something in your home. Choose an AI task or an agent without control."},
         "funk": {
             "beskeder": "Messages: AI reads new Aula messages, adds activities to the calendar and notifies you",
@@ -92,6 +93,7 @@ T = {
             "ingen_boern": "Aula fandt ingen børn på dit login.",
         },
         "fejl": {"mindst_et_barn": "Vælg mindst ét barn.",
+                 "ikke_emoji": "Brug én emoji (ingen bogstaver eller tal).",
                  "styrer": "Denne samtaleagent må styre Home Assistant. En besked kunne narre den til at gøre noget i huset. Vælg en AI Task eller en agent uden styring."},
         "funk": {
             "beskeder": "Beskeder: AI læser nye Aula-beskeder, skriver aktiviteter i kalenderen og giver besked",

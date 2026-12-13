@@ -40,14 +40,17 @@ Til både dagtilbud og skole. Under **Funktioner** vælger I selv, hvad der skal
 - **Skole** – ugeplan, lektier/opgaver (Min Uddannelse), huskeliste og dagens skolemad, når skolen bruger dem – og et kort
   **ugens overblik** med AI søndag kl. 18.
 - **Farvetema** – vælg mellem tre farvetemaer til sidepanelet (Taskehuset, Solnedgang, Hav).
+- **Emoji pr. barn** – hvert barn får sin egen emoji i panelet, gættet ud fra stuens navn (Hjortestuen → 🦌, Mariehønen → 🐞).
+  Kan ændres under Indstillinger → PHome Aula → Ikoner.
 - **Kopiér Aula-kalendrene** – skema, ugeplan og samtaler kopieres til jeres kalender (store skemaer springes over). Standard fra.
 - **Fødselsdage** – fødselsdage fra Aula i kalenderen (kan slås fra).
 - **Tryg afhentning** – advarsel, hvis Aula siger, at barnet gik med en, der ikke står på jeres liste, eller hvis barnet stemples
   ud, og ingen af jer har været ved institutionen de sidste 45 minutter. **Ingen zone skal oprettes:** institutionen slås op i
   OpenStreetMap ud fra navn og kommune fra Aula, og I bekræfter stedet på et kort under opsætningen.
 - **Sidepanel** – børnenes dag lige nu med tidslinje, dagens resumé (og "Lav resumé nu"), pak tasken i dag og i morgen, ulæst besked,
-  ugen, seneste opslag og samtaler. Følger jeres Home Assistant-tema.
-- **Skyggetilstand** – slået til fra start: alt læses og vises, men intet sendes og intet skrives i kalendere, før I slår den fra.
+  ugen (bladr to uger frem med pilene), seneste opslag og samtaler. Følger jeres Home Assistant-tema.
+- **Skyggetilstand** – slået til fra start: alt læses og vises, men intet sendes og intet skrives i kalendere, før I slår den fra. AI'en
+  læser dog stadig teksterne, hvis I har valgt en.
 
 ## Udseende
 
@@ -107,6 +110,12 @@ Beskeder og opslag fra Aula handler om jeres børn. Vælger I en AI i skyen, sen
 Vil I undgå det, så vælg en lokal model eller ingen AI. PHome Aula gemmer kun det, panelet viser (seneste resumé og behandlede
 opslag), lokalt i Home Assistant.
 
+- **Hvad AI'en får:** børnenes fornavne, institution og stue samt beskedernes og opslagenes tekst – aldrig efternavne, CPR,
+  billeder, komme/gå-tider eller position. Skjult tekst i beskeder sendes ikke, og fødselsdagsinvitationer sendes ikke, når
+  fødselsdage er slået fra.
+- **AI'en kan ikke styre jeres hjem:** teksten fra Aula markeres som data, AI'ens svar renses for links, og en samtaleagent,
+  der må styre Home Assistant, kan ikke vælges. Bedst er en AI Task, som slet ikke kan styre noget.
+- **Fejlrapport:** under Indstillinger → PHome Aula → ⋮ → Download diagnostik får I en fil uden navne, beskeder og steder.
 - **Kun læsning i Aula:** PHome Aula læser fra Aula og ændrer aldrig noget dér – ingen svar på ferieanmodninger, ingen sygemelding,
   ingen ændrede komme/gå-tider.
 - **OpenStreetMap:** ved opsætningen af afhentningsvagten sendes kun institutionens navn og kommune til OpenStreetMap (Nominatim) –

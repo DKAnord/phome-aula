@@ -161,10 +161,15 @@ class Indstillinger(_Steder, OptionsFlow):
         nu = {str(b["id"]): gemt.get(str(b["id"]), tolk.gaet_ikon(b.get("gruppe", ""))) for b in boern}
         navne = [b["navn"] for b in boern]  # samme navn to gange (fx skole + SFO): institutionen skiller dem ad
         felt = {str(b["id"]): b["navn"] if navne.count(b["navn"]) == 1 else f"{b['navn']} – {b['institution']}" for b in boern}
+        fejl = {}
         if user_input is not None:
-            self._valg[CONF_IKONER] = {i: str(user_input.get(f) or "").strip()[:8] for i, f in felt.items()}
-            return await self.async_step_steder()
-        return self.async_show_form(step_id="ikoner", data_schema=vol.Schema({
+            valgt = {i: str(user_input.get(f) or "").strip() for i, f in felt.items()}
+            fejl = {felt[i]: "ikke_emoji" for i, v in valgt.items() if len(v) > 8 or any(c.isalnum() for c in v)}  # tekst løber ud af cirklen
+            if not fejl:
+                self._valg[CONF_IKONER] = valgt
+                return await self.async_step_steder()
+            nu = valgt
+        return self.async_show_form(step_id="ikoner", errors=fejl, data_schema=vol.Schema({
             vol.Optional(f, description={"suggested_value": nu[i]}): sel.TextSelector() for i, f in felt.items()}))
 
     async def async_step_steder(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:

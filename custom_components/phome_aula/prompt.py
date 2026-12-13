@@ -70,7 +70,7 @@ def resume(boern: list[dict], i_dag: date, dagens: list[dict]) -> str:
     if dagens:
         op = "\n".join(
             f'--- Kl. {p["kl"]}, {_d(p["afsender"], 80)} [{"KOMMUNE/ANDET" if p["slags"] == "andet" else _d(p["gruppe"], 80)}]: '
-            f'{_d(p["titel"], 200)} ({p["billeder"]} billeder)\n{_d(p["tekst"], 1800)}' for p in dagens)
+            f'{_d(p["titel"], 200)} ({p["billeder"]} billeder)\n{_d(p["tekst"], 300 if p["slags"] == "andet" else 1800)}' for p in dagens)  # kommunens opslag: kun det korte
     else:
         op = "(Der er ikke lagt noget opslag op i dag.)"
     return (

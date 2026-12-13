@@ -201,6 +201,14 @@ async def main():
     await ny_besked(hass, "Tur2", "Pædagog B", "Husk turen")
     assert len(KALD["ai"]) == 1 and not KALD["opret"] and not KALD["notify"], KALD
 
+    # fødselsdage fravalgt: en invitation sendes ikke til AI'en (adresse/telefon), kun en kort besked
+    n_ai, har = len(KALD["ai"]), a.har
+    a.har = lambda f: f != "foedselsdage" and har(f)
+    await ny_besked(hass, "Invitation", "Forælder C", "Kom til Bos fødselsdag lørdag på Testvej 1, ring 12345678")
+    assert len(KALD["ai"]) == n_ai and KALD["notify"][-1][2].startswith("Invitation:"), KALD["notify"][-1]
+    KALD["notify"].clear()
+    del a.har
+
     # AI-fejl → intet oprettet, kun en kort besked (som uden AI), intet nedbrud
     AI["fejl"] = True
     await ny_besked(hass, "X", "Pædagog B", "noget")
@@ -439,6 +447,8 @@ async def main():
     r = await hass.config_entries.options.async_configure(r["flow_id"], {k: v for k, v in entry.options.items() if k in (
         "boern", "funktioner", "notify", "kalender", "ai_task", "resume_tid", "tema", "skygge")} | {"boern": ["11"]})
     assert r["step_id"] == "ikoner" and "Ida Test Jensen" in str(r["data_schema"].schema), r
+    r = await hass.config_entries.options.async_configure(r["flow_id"], {"Ida Test Jensen": "Hjort"})
+    assert r["step_id"] == "ikoner" and r["errors"] == {"Ida Test Jensen": "ikke_emoji"}, r  # tekst løber ud af cirklen
     r = await hass.config_entries.options.async_configure(r["flow_id"], {"Ida Test Jensen": " 🦌 "})
     if r["type"] == "form":  # afhentningsvagten er slået til: stedet bekræftes
         r = await hass.config_entries.options.async_configure(r["flow_id"], {k: v for k, v in entry.options["steder"].items()})

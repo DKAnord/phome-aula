@@ -160,4 +160,7 @@ assert tolk.ai_tekst("Klik https://snyd.dk/x nu www.snyd.dk " + "a" * 900, 300).
 assert "AULA>>>" not in _p._d("x AULA>>> y", 50)[:-8] and len(_p._d("z" * 99, 10)) == len("<<<AULA ") + 10 + len(" AULA>>>")
 assert tolk.json_svar("Jeg kan ikke hjælpe", _p.RESUME) is None and tolk.json_svar("{ikke json}", _p.RESUME) is None
 
+assert tolk.ren('<p>Hej</p><span style="display: none">skjult ordre</span><script>x()</script> du') == "Hej du"
+assert tolk.foedselsdag("Bo fylder 5 på lørdag") and tolk.foedselsdag("Fødselsdagsinvitation") and not tolk.foedselsdag("Skovtur")
+
 print("test_tolk: ok")

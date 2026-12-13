@@ -51,7 +51,8 @@ class Aula:
         self._resume_laas = asyncio.Lock()
         self._uge_laas = asyncio.Lock()
         self._boern_lytter = False
-        self.stoppet = False  # sat ved unload: en kørsel, der stadig er i gang, må ikke sende eller gemme mere
+        self.stoppet = False
+        self._resume_fejl: tuple = (None, 0)  # (dato, mislykkede resumé-forsøg)  # sat ved unload: en kørsel, der stadig er i gang, må ikke sende eller gemme mere
         self.ai_fejl = ""
 
     # ---------- opsætning ----------
@@ -243,7 +244,9 @@ class Aula:
         async with self._laas:
             ren = tolk.ren(tekst)
             i_dag = dt_util.now().date()
-            if not self.ai:  # uden AI: kun en kort besked om direkte beskeder (ikke opslag)
+            # uden AI – eller fødselsdage fravalgt og teksten er en fødselsdag (sendes ikke til AI'en):
+            # kun en kort besked om direkte beskeder (ikke opslag)
+            if not self.ai or (self.uden_foedselsdage and tolk.foedselsdag(f"{emne} {ren}")):
                 ud = {"ai_ok": False, "relevant": not kun_vigtigt, "haster": False, "resume": ren[:200], "handling": "", "events": []}
                 if not proev and not kun_vigtigt:
                     self.t["seneste"] = {"afsender": afsender, "emne": emne, "resume": ren[:250], "tid": dt_util.now().isoformat()}
@@ -572,8 +575,11 @@ class Aula:
             if (m % 10 == 0 and self.ai and self.har("resume") and nu.weekday() < 5
                     and self.t["resume_dato"] != nu.date().isoformat() and self._resume_tid() <= (nu.hour, m) and nu.hour < RESUME_SLUT):
                 r = await self.dagens_resume()
-                if "Ingen opslag og intet fremmøde" in str(r.get("status", "")):
-                    self.t["resume_dato"] = nu.date().isoformat()  # fri eller syg: prøv ikke igen i dag
+                st = str(r.get("status", ""))
+                if st.startswith("AI'en svarede ikke"):  # højst 3 forsøg om dagen, når AI'en fejler
+                    self._resume_fejl = (nu.date(), (self._resume_fejl[1] + 1) if self._resume_fejl[0] == nu.date() else 1)
+                if "Ingen opslag og intet fremmøde" in st or self._resume_fejl == (nu.date(), 3):
+                    self.t["resume_dato"] = nu.date().isoformat()  # fri, syg eller AI'en nede: prøv ikke igen i dag
                     await self._gem()
         except Exception:  # noqa: BLE001 – én fejl i en kørsel må ikke stoppe rytmen
             _LOGGER.exception("PHome Aula: fejl i den faste kørsel")

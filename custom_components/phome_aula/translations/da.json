@@ -45,6 +45,7 @@
     },
     "error": {
       "mindst_et_barn": "Vælg mindst ét barn.",
+      "ikke_emoji": "Brug én emoji (ingen bogstaver eller tal).",
       "styrer": "Denne samtaleagent må styre Home Assistant. En besked kunne narre den til at gøre noget i huset. Vælg en AI Task eller en agent uden styring."
     }
   },
@@ -90,6 +91,7 @@
     },
     "error": {
       "mindst_et_barn": "Vælg mindst ét barn.",
+      "ikke_emoji": "Brug én emoji (ingen bogstaver eller tal).",
       "styrer": "Denne samtaleagent må styre Home Assistant. En besked kunne narre den til at gøre noget i huset. Vælg en AI Task eller en agent uden styring."
     }
   },
