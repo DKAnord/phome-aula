@@ -76,7 +76,7 @@ Aula-integrationen er lavet af en anden udvikler (scaarup) og er ikke en del af 
 ## 4. Sæt en AI op (valgfri)
 
 AI'en læser de nye beskeder og opslag, finder det, I skal gøre ("Pak madpakke"), skriver aktiviteter i kalenderen og laver dagens
-resumé og ugens overblik. PHome Aula virker med enhver AI-integration, der giver en `ai_task`-entitet.
+resumé og ugens overblik. PHome Aula virker med enhver AI-integration, der giver en `ai_task`-entitet eller en samtaleagent.
 
 **Google Gemini (gratis):**
 
@@ -85,9 +85,12 @@ resumé og ugens overblik. PHome Aula virker med enhver AI-integration, der give
 2. **Indstillinger → Enheder & tjenester → Tilføj integration → Google Gemini**, indsæt nøglen, og tryk **Indsend**.
 3. Nu findes der en AI, der hedder **Google AI Task**. Den vælger du i næste afsnit.
 
-**Har du allerede en AI (fx OpenAI, Gemini, Anthropic eller Ollama), men er AI-listen tom i PHome Aula?** Så har den kun en
-samtaleagent. Åbn integrationen under **Indstillinger → Enheder & tjenester**, og tilføj en **AI Task** (knappen ved siden af
-samtaleagenten). Derefter kan den vælges.
+**Har du allerede en AI (fx OpenAI, Gemini, Anthropic eller Ollama)?** Så kan du vælge dens samtaleagent direkte. Bedst er dog
+en **AI Task**: den svarer altid i den rigtige form og kan ikke styre noget i huset. Tilføj den ved at åbne integrationen under
+**Indstillinger → Enheder & tjenester** og tilføje en **AI Task** ved siden af samtaleagenten.
+
+> **Vigtigt:** En samtaleagent, der må styre Home Assistant, får beskedernes tekst. En ondsindet besked kunne i princippet bede den
+> om at gøre noget i huset. Vælg derfor en AI Task eller en samtaleagent, der ikke må styre Home Assistant.
 
 > **Børnedata:** Med en AI i skyen sendes beskedernes og opslagenes tekst dertil (ikke billeder). Vil I undgå det, så vælg en
 > lokal model (fx Ollama) eller ingen AI.

@@ -73,7 +73,7 @@ På telefonen har panelet Home Assistants menuknap (☰), så I kan komme videre
 
 ## Valgfrit
 
-- En AI-integration med AI-opgaver (`ai_task`), fx Google Gemini, OpenAI eller en lokal model (Ollama) – se [Uden AI](#uden-ai).
+- En AI-integration med en AI Task (bedst) eller en samtaleagent, fx Google Gemini, OpenAI eller en lokal model (Ollama) – se [Uden AI](#uden-ai).
 - Home Assistant-appen på telefonerne (beskeder og placering til afhentningsvagten).
 - En kalender (aktiviteter fra Aula).
 

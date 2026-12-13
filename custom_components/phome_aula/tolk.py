@@ -436,3 +436,24 @@ def gaet_ikon(stue: str) -> str:
     """Emoji ud fra stuens navn ("Hjortestuen" → 🦌) – "" hvis intet passer (så viser panelet forbogstavet)."""
     s = (stue or "").lower()
     return next((e for m, e in _IKONER if re.search(m, s)), "")
+
+
+def json_svar(tekst: object, struktur: dict) -> dict | None:
+    """En samtaleagents frie tekst → samme form som ai_task's data: kun strukturens felter, alt som tekst (lister som JSON),
+    ja/nej-felter skal være "ja" eller "nej". Intet JSON-objekt, eller et ja/nej-felt mangler → None."""
+    m = re.search(r"\{.*\}", str(tekst or ""), re.DOTALL)  # tåler ```json … ``` og tekst omkring
+    try:
+        d = json.loads(m.group(0)) if m else None
+    except ValueError:
+        return None
+    if not isinstance(d, dict):
+        return None
+    ud = {}
+    for k, f in struktur.items():
+        v = d.get(k, "")
+        if "select" in (f.get("selector") or {}):
+            v = str(v).strip().lower()
+            if v not in f["selector"]["select"]["options"]:
+                return None
+        ud[k] = json.dumps(v, ensure_ascii=False) if isinstance(v, (list, dict)) else "" if v is None else str(v)
+    return ud

@@ -441,6 +441,17 @@ async def main():
     await vent(hass)
     assert entry.runtime_data.status()[0]["ikon"] == "🦌"
 
+    # --- samtaleagent som AI: fri tekst med JSON læses som ai_task-svar ---
+    async def falsk_samtale(call):
+        KALD.setdefault("samtale", []).append(call.data)
+        return {"response": {"speech": {"plain": {"speech": '```json\n{"resume": "Ida legede", "husk": ""}\n```'}}}}
+    hass.services.async_register("conversation", "process", falsk_samtale, supports_response=SupportsResponse.ONLY)
+    hass.config_entries.async_update_entry(entry, options=entry.options | {"ai_task": "conversation.test"})
+    await vent(hass)
+    _p = sys.modules["custom_components.phome_aula.prompt"]
+    assert await entry.runtime_data._ai("prøve", "Skriv et resumé", _p.RESUME) == {"resume": "Ida legede", "husk": ""}
+    assert KALD["samtale"][-1]["agent_id"] == "conversation.test" and '"resume"' in KALD["samtale"][-1]["text"]
+
     # --- diagnostik: tal og tilstande, aldrig navne, steder eller entitets-id'er ---
     diag = await (await (await loader.async_get_integration(hass, "phome_aula")).async_get_platform("diagnostics")) \
         .async_get_config_entry_diagnostics(hass, entry)

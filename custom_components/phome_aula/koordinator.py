@@ -145,9 +145,18 @@ class Aula:
         self.ai_fejl = ""
         try:
             async with asyncio.timeout(AI_TID):
-                r = await self.hass.services.async_call("ai_task", "generate_data", {
-                    "entity_id": self.ai, "task_name": opgave, "instructions": instruktioner, "structure": struktur},
-                    blocking=True, return_response=True)
+                if self.ai.startswith("conversation."):  # samtaleagent: svaret er fri tekst – bed om JSON og læs det selv
+                    felter = ", ".join(f'"{k}": {f["description"]}' for k, f in struktur.items())
+                    r = await self.hass.services.async_call("conversation", "process", {
+                        "agent_id": self.ai, "text": f"{instruktioner}\n\nSvar KUN med ét JSON-objekt med felterne {{{felter}}} – ingen anden tekst."},
+                        blocking=True, return_response=True)
+                    r = {"data": tolk.json_svar(((((r or {}).get("response") or {}).get("speech") or {}).get("plain") or {}).get("speech"), struktur)}
+                    if r["data"] is None:
+                        raise ValueError("samtaleagenten svarede ikke med gyldigt JSON")
+                else:
+                    r = await self.hass.services.async_call("ai_task", "generate_data", {
+                        "entity_id": self.ai, "task_name": opgave, "instructions": instruktioner, "structure": struktur},
+                        blocking=True, return_response=True)
         except (HomeAssistantError, ValueError, TimeoutError) as e:
             _LOGGER.warning("PHome Aula: AI-kaldet '%s' fejlede: %r", opgave, e)
             self.ai_fejl = str(e) or type(e).__name__

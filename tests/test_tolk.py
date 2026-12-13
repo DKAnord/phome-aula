@@ -149,4 +149,10 @@ for stue, e in (("Hjortestuen", "🦌"), ("Mariehønen", "🐞"), ("Solsikken", 
                 ("Børnehavegruppen", ""), ("Ørnene", "🦅"), ("2.A", ""), ("", "")):
     assert tolk.gaet_ikon(stue) == e, (stue, tolk.gaet_ikon(stue))
 
+import prompt as _p  # noqa: E402
+assert tolk.json_svar('Her:\n```json\n{"relevant": "Ja", "haster": "nej", "resume": "Tur", "handling": null, "events_json": [{"titel": "Tur"}]}\n```', _p.BESKED) == {
+    "relevant": "ja", "haster": "nej", "resume": "Tur", "handling": "", "events_json": '[{"titel": "Tur"}]'}
+assert tolk.json_svar('{"relevant": "måske", "haster": "nej"}', _p.BESKED) is None  # ja/nej-felt skal være ja eller nej
+assert tolk.json_svar("Jeg kan ikke hjælpe", _p.RESUME) is None and tolk.json_svar("{ikke json}", _p.RESUME) is None
+
 print("test_tolk: ok")

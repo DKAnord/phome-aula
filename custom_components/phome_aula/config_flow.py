@@ -40,7 +40,8 @@ def _schema(hass: HomeAssistant, boern: list[dict], d: dict) -> vol.Schema:
             options=list(FUNKTIONER), multiple=True, translation_key="funktioner", mode=sel.SelectSelectorMode.LIST)),
         valgfri(CONF_NOTIFY): sel.SelectSelector(sel.SelectSelectorConfig(options=notify, multiple=True, custom_value=True)),
         valgfri(CONF_KALENDER): sel.EntitySelector(sel.EntitySelectorConfig(domain="calendar")),
-        valgfri(CONF_AI): sel.EntitySelector(sel.EntitySelectorConfig(domain="ai_task")),
+        valgfri(CONF_AI): sel.EntitySelector(sel.EntitySelectorConfig(domain=["ai_task", "conversation"],
+            exclude_entities=["conversation.home_assistant"])),  # HA's egen Assist forstår ikke opgaven – og ville udføre kommandoer i beskeden
         vol.Required(CONF_RESUME_TID, default=d.get(CONF_RESUME_TID, STANDARD_RESUME_TID)): sel.TimeSelector(),
         valgfri(CONF_IGNORER): sel.TextSelector(),
         valgfri(CONF_AFHENTERE): sel.TextSelector(),

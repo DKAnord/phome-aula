@@ -17,7 +17,7 @@ T = {
             "notify": ("Phones", "Phones that get notifications (mobile app notify services)."),
             "kalender": ("Calendar", "Optional: calendar where activities from Aula are written (e.g. the family calendar)."),
             "ai_task": ("AI", "Optional: AI task entity that reads messages and posts. Message texts about your children are sent to this AI. "
-                              "Without AI you only get short notifications, no calendar entries from texts and no daily summary. Empty list? You have no AI task entity yet: add an AI integration (e.g. Google Gemini, free) or add an \"AI Task\" on the page of the AI integration you already have."),
+                              "Without AI you only get short notifications, no calendar entries from texts and no daily summary. Choose an AI task (best) or a conversation agent. A conversation agent that may control Home Assistant could in principle be tricked by a message, so prefer an AI task or an agent without control. Empty list? Add an AI integration (e.g. Google Gemini, free)."),
             "funktioner": ("Features", "Choose what PHome Aula should do. Everything not chosen is off. Features marked AI need an AI below."),
             "resume_tid": ("Daily summary from", "Earliest time the summary is sent (it waits for the day's posts until 17:30)."),
             "ignorer": ("Ignore senders", "Comma separated. Messages from senders containing one of these (e.g. your own names) are not handled."),
@@ -74,7 +74,7 @@ T = {
             "notify": ("Telefoner", "Telefoner, der får beskeder (mobilappens notify-tjenester)."),
             "kalender": ("Kalender", "Valgfri: kalenderen, aktiviteter fra Aula skrives i (fx familiens kalender)."),
             "ai_task": ("AI", "Valgfri: AI-entitet, der læser beskeder og opslag. Teksterne om dine børn sendes til denne AI. "
-                              "Uden AI får du kun korte beskeder, ingen aftaler fra tekster og intet dagsresumé. Er listen tom? Så har du ingen AI Task-entitet endnu: tilføj en AI-integration (fx Google Gemini, gratis), eller tilføj en \"AI Task\" på siden for den AI-integration, du allerede har."),
+                              "Uden AI får du kun korte beskeder, ingen aftaler fra tekster og intet dagsresumé. Vælg en AI Task (bedst) eller en samtaleagent. En samtaleagent, der må styre Home Assistant, kan i princippet narres af en besked, så vælg helst en AI Task eller en agent uden styring. Er listen tom? Tilføj en AI-integration (fx Google Gemini, gratis)."),
             "funktioner": ("Funktioner", "Vælg, hvad PHome Aula skal gøre. Det, der ikke er valgt, er slået fra. Funktioner mærket AI kræver en AI nedenfor."),
             "resume_tid": ("Dagens resumé fra kl.", "Tidligste tidspunkt, resuméet sendes (det venter på dagens opslag til kl. 17.30)."),
             "ignorer": ("Spring afsendere over", "Adskilt med komma. Beskeder fra afsendere, der indeholder et af navnene (fx jeres egne), behandles ikke."),
